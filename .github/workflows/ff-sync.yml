@@ -1,0 +1,14 @@
+name: Fast-forward sync
+
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - main
+
+jobs:
+  sync-branches:
+    uses: mediaflowcom/git-workflows/.github/workflows/ff-sync.yml@v2
+    secrets:
+      FF_SYNC_TOKEN: ${{ secrets.FF_SYNC_TOKEN }}
