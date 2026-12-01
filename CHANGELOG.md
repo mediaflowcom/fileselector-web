@@ -51,6 +51,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The API service accepts `202`/`204` responses, reports network errors to the error
   callback and passes the status and error body as a second argument.
 
+### Fixed
+- The file info panel no longer breaks, and "use file" is shown again, for an image whose Creative
+  Commons license has no license type yet (`rightsInformation` is `null`). The type shows as not specified.
+
 # 2.6.0 2026-08-19
 
 ### Added
