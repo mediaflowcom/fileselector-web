@@ -906,6 +906,8 @@ export default {
       else if (["png", "webp"].includes(me.file.type.extension)) {
         urlParams += `&format=${me.file.type.extension}`;
       }
+      // The default formats carry no colour profile, so a CMYK or Adobe RGB source would reach the web page unconverted.
+      urlParams += '&profile=srgb';
     }
 
     return {
