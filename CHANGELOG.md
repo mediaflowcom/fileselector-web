@@ -50,6 +50,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Video is not affected by CDN on/off.
 - The API service accepts `202`/`204` responses, reports network errors to the error
   callback and passes the status and error body as a second argument.
+- Images picked with a default image size ("Use entire image", "Own format", "Crop freely" and the
+  `cover`/`contain`/`originalSize` sizes) are converted to sRGB. A CMYK image without an embedded
+  colour profile was delivered as CMYK and showed wrong colours on web pages. Predefined formats,
+  including those from `downloadFormats`, are unchanged. Not applied with CDN on.
 
 # 2.6.0 2026-08-19
 
