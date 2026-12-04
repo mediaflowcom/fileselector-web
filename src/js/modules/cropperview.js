@@ -861,8 +861,8 @@ export default {
       else if ([-1, -2, -3].includes(selectedFormatValue)) { // Default formats: -1: beskär fritt, -2: ange eget format, -3: använd hela bilden 
         ww = widthInput;
         hh = heightInput;
-        canvasData = me.cropper.getCanvasData();
       }
+      canvasData = me.cropper.getCanvasData();
       cropperData = me.cropper.getData();
 
       // cropper values inluded in url
