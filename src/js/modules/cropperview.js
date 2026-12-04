@@ -3,6 +3,7 @@
 import Cropper from 'cropperjs';
 import { getCdnMode, isCdnSupported, isDownloadDenied, showCdnError, buildImageParams, fileTypeFor, publish } from '../services/cdn';
 import { assetFields, withCdn, isCropped } from '../helpers/fileresult';
+import { isSvg } from '../helpers/filetype';
 
 export default {
   me:{},
@@ -33,6 +34,9 @@ export default {
     }
   },
   hideCropper: function(me) {
+    // A Cropper left alive keeps its window resize listener and writes into the next file's view.
+    me.cropper?.destroy();
+    me.cropper = undefined;
     me.cropperArea.style.display = 'none';
     me.cropperArea.innerHTML = '';
     me.cropperviewVisible = false;
@@ -41,6 +45,7 @@ export default {
     // We can disable the cropper alltogether if the defaults object "demands" it.
     // Used when we are not going to crop - but just, for example, reduce the size of an image.
     const disableCropper = me.config?.defaults?.disableCropper ?? false;
+    const isSvgFile = isSvg(me.file);
     const hideLeftPaneCropperFileData = me.config.hideLeftPaneCropperFileData === true;
     // Hide "Use entire image", "Own format" and "Crop freely" - only predefined formats can be chosen.
     // Ignored when there are no predefined formats, so the list is never empty.
@@ -111,7 +116,7 @@ export default {
     }
 
     var trn = document.createElement('tr');
-    if(me.config.allowSelectFormat === false){
+    if(me.config.allowSelectFormat === false || isSvgFile){
       trn.style.display='none';
     }
     var tdn = document.createElement('td');
@@ -176,7 +181,7 @@ export default {
     spann.innerText = 'px';
     tdn.appendChild(spann);
     me.widthInputRow.appendChild(tdn);
-    if(me.formats.length > 0)
+    if(me.formats.length > 0 || isSvgFile)
       me.widthInputRow.style.display = 'none';
     tbl.appendChild(me.widthInputRow);
     // #endregion
@@ -200,7 +205,7 @@ export default {
     spann.innerText = 'px';
     tdn.appendChild(spann);
     me.heightInputRow.appendChild(tdn);
-    if(me.formats.length > 0)
+    if(me.formats.length > 0 || isSvgFile)
       me.heightInputRow.style.display = 'none';
     tbl.appendChild(me.heightInputRow);
     // #endregion
@@ -430,7 +435,7 @@ export default {
       disableCropper && setDefaultFormat();
     }
 
-    if(disableCropper !== true){
+    if(disableCropper !== true && !isSvgFile){
       me.cropper = new Cropper(img, {
         aspectRatio: aspectRatio,
         autoCropArea: 1,
@@ -467,6 +472,12 @@ export default {
         }
       });
       me.cropperviewVisible = true;
+    }
+    if(isSvgFile){
+      me.cropperviewVisible = true;
+      if(typeof(me.config.events)==='function') {
+        me.config.events('cropperViewReady', me);
+      }
     }
 
     function setDefaultFormat(){
@@ -618,6 +629,9 @@ export default {
     me.lastEntered.direction = direction;
   },
   changeFormat: function(e, me) {
+    if (isSvg(me.file)) {
+      return;
+    }
     me.cropper?.enable(); // In case it was disabled due to "keepRatio" format
     var selOpt = me.formatSelector[me.formatSelector.selectedIndex];
     var selectedFormatValue = parseInt(selOpt.value, 10);
@@ -712,10 +726,16 @@ export default {
     }
 
     // CDN: decide before touching the UI. With CDN on, a temporary URL is never delivered.
-    // downloadFormat 'stream' is never routed to the CDN (no resource, no file type check).
-    const cdnMode = me.config.downloadFormat === 'stream' ? 'off' : getCdnMode(me);
+    // downloadFormat 'stream' is never routed to the CDN (no resource, no file type check), except
+    // for SVGs, which went through the CDN with 'stream' before they had an edit view.
+    const cdnMode = me.config.downloadFormat === 'stream' && !isSvg(me.file) ? 'off' : getCdnMode(me);
     if (cdnMode === 'pending') {
-      me.cdnReady.then(function() { _this.clickDone(me); });
+      const shownFile = me.file;
+      me.cdnReady.then(function() {
+        if (me.cropperviewVisible && me.file === shownFile) {
+          _this.clickDone(me);
+        }
+      });
       return true;
     }
     if (cdnMode === 'error') {
@@ -743,7 +763,9 @@ export default {
     }
 
     var format = -1;
-    if (me.selectedFormat > 0) {
+    if (isSvg(me.file)) {
+      format = 0;
+    } else if (me.selectedFormat > 0) {
       format = me.selectedFormat;
     }
     
@@ -822,6 +844,17 @@ export default {
     const selectedFormatValue = parseInt(me.formatSelector[me.formatSelector.selectedIndex].value, 10);
     const widthInput = me.widthInput.value;
     const heightInput = me.heightInput.value;
+
+    if (isSvg(me.file)) {
+      return {
+        selectedFormatValue: undefined,
+        width: me.file.width,
+        height: me.file.height,
+        canvasData: undefined,
+        cropperData: undefined,
+        legacyUrlParams: '&permalink=true'
+      };
+    }
 
     if (selectedFormatValue >= -3) { // defaults + crop formats (from MF)
       // in the case where "downloadFormat": "original" - w/h is set to -1 => use original size
@@ -954,7 +987,7 @@ export default {
       cropWidth: cropW,
       cropHeight: cropH,
       isCropped: isCropped(cropX, cropY, cropW, cropH, safeCanvasWidth, safeCanvasHeight),
-      cropFormat: me.formatSelector.options[me.formatSelector.selectedIndex].dataset.id,
+      cropFormat: isSvg(me.file) ? undefined : me.formatSelector.options[me.formatSelector.selectedIndex].dataset.id,
       ...assetFields(me.file)
     };
     if(me.config.useNavigationLink === true && me.navigationLink.value.trim().length > 0) {
@@ -969,7 +1002,7 @@ export default {
   doCdnDownload: function(me) {
     const _this = this;
     const sel = this.getSelection(me);
-    const params = buildImageParams(me, sel);
+    const params = isSvg(me.file) ? {} : buildImageParams(me, sel);
 
     publish(me, me.file, params).then(function(result) {
       me.isDownloading = false;
