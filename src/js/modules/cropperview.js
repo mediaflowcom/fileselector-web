@@ -34,6 +34,9 @@ export default {
     }
   },
   hideCropper: function(me) {
+    // A Cropper left alive keeps its window resize listener and writes into the next file's view.
+    me.cropper?.destroy();
+    me.cropper = undefined;
     me.cropperArea.style.display = 'none';
     me.cropperArea.innerHTML = '';
     me.cropperviewVisible = false;
@@ -626,6 +629,9 @@ export default {
     me.lastEntered.direction = direction;
   },
   changeFormat: function(e, me) {
+    if (isSvg(me.file)) {
+      return;
+    }
     me.cropper?.enable(); // In case it was disabled due to "keepRatio" format
     var selOpt = me.formatSelector[me.formatSelector.selectedIndex];
     var selectedFormatValue = parseInt(selOpt.value, 10);
@@ -720,8 +726,9 @@ export default {
     }
 
     // CDN: decide before touching the UI. With CDN on, a temporary URL is never delivered.
-    // downloadFormat 'stream' is never routed to the CDN (no resource, no file type check).
-    const cdnMode = me.config.downloadFormat === 'stream' ? 'off' : getCdnMode(me);
+    // downloadFormat 'stream' is never routed to the CDN (no resource, no file type check), except
+    // for SVGs, which went through the CDN with 'stream' before they had an edit view.
+    const cdnMode = me.config.downloadFormat === 'stream' && !isSvg(me.file) ? 'off' : getCdnMode(me);
     if (cdnMode === 'pending') {
       me.cdnReady.then(function() { _this.clickDone(me); });
       return true;

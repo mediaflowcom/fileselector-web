@@ -1,6 +1,4 @@
-/**
- * True for SVG files, the only vector type that gets the edit view (no cropping). EPS and AI keep the plain file flow.
- */
+/** True for SVG files (Mediaflow file type 230). */
 export function isSvg(file) {
-  return file?.type?.type === 'vector' && file.type.extension?.toLowerCase() === 'svg';
+  return parseInt(file?.type?.id, 10) === 230;
 }
