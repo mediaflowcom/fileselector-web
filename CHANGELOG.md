@@ -50,6 +50,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Video is not affected by CDN on/off.
 - The API service accepts `202`/`204` responses, reports network errors to the error
   callback and passes the status and error body as a second argument.
+- SVG files open the edit view without cropping: no crop box and no size or format fields, only
+  file name, alt text, description and link. The file object has the user's edits, `url` points to
+  the original SVG and `cropFormat` is left out. The edits are not saved in Mediaflow. Other vector
+  files (EPS, AI) are delivered directly, as before.
 
 # 2.6.0 2026-08-19
 
