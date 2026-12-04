@@ -730,7 +730,12 @@ export default {
     // for SVGs, which went through the CDN with 'stream' before they had an edit view.
     const cdnMode = me.config.downloadFormat === 'stream' && !isSvg(me.file) ? 'off' : getCdnMode(me);
     if (cdnMode === 'pending') {
-      me.cdnReady.then(function() { _this.clickDone(me); });
+      const shownFile = me.file;
+      me.cdnReady.then(function() {
+        if (me.cropperviewVisible && me.file === shownFile) {
+          _this.clickDone(me);
+        }
+      });
       return true;
     }
     if (cdnMode === 'error') {
