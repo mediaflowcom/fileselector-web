@@ -40,8 +40,10 @@ export default {
     me.cropperArea.style.display = 'none';
     me.cropperArea.innerHTML = '';
     me.cropperviewVisible = false;
+    me.cropperviewSession = undefined;
   },
   showCropper: function(me) {
+    me.cropperviewSession = {};
     // We can disable the cropper alltogether if the defaults object "demands" it.
     // Used when we are not going to crop - but just, for example, reduce the size of an image.
     const disableCropper = me.config?.defaults?.disableCropper ?? false;
@@ -730,9 +732,9 @@ export default {
     // for SVGs, which went through the CDN with 'stream' before they had an edit view.
     const cdnMode = me.config.downloadFormat === 'stream' && !isSvg(me.file) ? 'off' : getCdnMode(me);
     if (cdnMode === 'pending') {
-      const shownFile = me.file;
+      const viewSession = me.cropperviewSession;
       me.cdnReady.then(function() {
-        if (me.cropperviewVisible && me.file === shownFile) {
+        if (me.cropperviewSession === viewSession) {
           _this.clickDone(me);
         }
       });
