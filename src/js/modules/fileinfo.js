@@ -22,31 +22,32 @@ export default {
   },
   showInfo: async function (me, fileId) {
     var _this = this;
-    me.fileInfoFileId = fileId;
+    var load = me.fileInfoLoad = (me.fileInfoLoad || 0) + 1;
+    me.canUseFile = false;
 
     var file;
     var canDownload;
     try {
       file = await _this.loadFile(me, fileId);
-      // A file clicked while this one was loading wins
-      if (me.fileInfoFileId !== fileId) {
+      if (load !== me.fileInfoLoad) {
         return;
       }
-      me.canUseFile = false;
       me.file = file;
       canDownload = _this.showFileInfo(me, _this);
     } catch (failure) {
+      var failed = failure.reason ? failure : { reason: 'FILE_LOAD_FAILED', error: String(failure) };
+      if (load === me.fileInfoLoad) {
+        me._settleSelectedFile(fileId, { status: 'failed', reason: failed.reason, error: failed.error });
+      }
       if (failure.reason) {
-        me._settleSelectedFile(fileId, { status: 'failed', reason: failure.reason, error: failure.error });
         return;
       }
-      me._settleSelectedFile(fileId, { status: 'failed', reason: 'FILE_LOAD_FAILED', error: String(failure) });
       throw failure;
     }
 
     // The CDN decision can still disable the button, so canUse waits for it
     await me.cdnReady;
-    if (me.file !== file) {
+    if (load !== me.fileInfoLoad) {
       return;
     }
     me.canUseFile = canDownload && !_this.isBlockedByCdn(me);
