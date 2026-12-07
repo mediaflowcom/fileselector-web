@@ -432,6 +432,9 @@ export default {
           _this.showFiles(me, _this, false);
         }
         console.error('Error: Failed to get folder data');
+        if (selectedFile) {
+          me._settleSelectedFile(selectedFile, { status: 'failed', reason: 'FILE_LOAD_FAILED', error: String(o) });
+        }
       },
       undefined, true
     );

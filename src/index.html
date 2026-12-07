@@ -209,6 +209,14 @@
           Selector</span>
       </div>
     </div>
+    <div>
+      <label>Preselected file:</label>
+      <input type="number" id="selectedFileId" placeholder="(none) file id">
+      <div>
+        <label>&nbsp;</label><span style="font-size: .75rem">Passed as <code>selectedFile</code>. The console logs
+          <code>selectedFileReady</code>; <code>myFileSelector.useFile()</code> goes on to the next step</span>
+      </div>
+    </div>
   </div>
   <div id="fileSelectorDiv" style="display: none;">
     <h1>Choose image or video</h1><button id="browsebtn" onclick="showFileSelector();">Browse...</button>
@@ -332,6 +340,11 @@
       }
 
       currentFsSettings = { ...currentFsSettings, hideFreeFormats: false, locale: lang, apiBase: apiBase, oauthBase: oauthBase };
+
+      const selectedFileId = Number(document.getElementById('selectedFileId').value);
+      if (selectedFileId > 0) {
+        currentFsSettings.selectedFile = { id: selectedFileId };
+      }
 
       if (document.getElementById('authMode').value === 'accesstoken') {
         // Integration mode: no client secret / refresh token / username in the File Selector config

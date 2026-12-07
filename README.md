@@ -135,6 +135,27 @@ app.get('/my-plugin/mediaflow-token', requireEditor, async (req, res) => {
 
 Protect the endpoint with the host platform's own editor authentication, and don't cache its response.
 
+## Preselected file
+
+Pass `selectedFile: { id }` (optionally with `selectedFolder`) to open the File Selector with a file shown in the
+info panel. The `selectedFileReady` event tells the integration when that panel is ready:
+
+```js
+events: function (name, data) {
+  if (name !== 'selectedFileReady') return;
+  if (data.status === 'ready' && data.canUse) {
+    fileSelector.useFile(); // straight on to the format step (cropper / video view)
+  }
+  // data.status === 'failed': data.reason is FILE_NOT_FOUND (404, or not in the folder tree) or FILE_LOAD_FAILED, data.error the API error
+}
+```
+
+- Fired once, only for the file passed as `selectedFile`, and not if the user clicks another file first.
+- `canUse` is `false` when "Use this file" is disabled: permissions, license, or a file type the CDN can't publish. It is known only once the
+  CDN decision is in, so with `useCdn: true` the event can come a little after the panel is shown.
+- `useFile()` returns `false` and does nothing until the panel is ready or when the file can't be used.
+- `fileClick` still fires for the preselected file as soon as it is found, before the panel has loaded.
+
 ## CDN support
 CDN is **opt-in per integration**: set `useCdn: true` in the config. The default is `false` and will stay `false` — the file selector is loaded live by every installed integration, and integrations that don't understand CDN URLs must keep getting today's behaviour. Without `useCdn: true`, `users/me` and `cdn/resources` are never called.
 

@@ -4,56 +4,71 @@ import {getTranslation as translate} from "./../services/translations";
 import { hasAiLabel, getAiLabelHeading, getAiLabelTitle } from "./../helpers/ailabel";
 import { getCdnMode, isCdnSupported, isVideo, translateCdn } from "./../services/cdn";
 
+/** MFAPI's GET as a promise; rejects with { reason: 'FILE_NOT_FOUND' | 'FILE_LOAD_FAILED', error }. */
+function get(me, endpoint, failureText) {
+  return new Promise(function (resolve, reject) {
+    me.api.get(endpoint, resolve, function (message, info) {
+      console.error('Error: ' + failureText);
+      reject({ reason: info?.status === 404 ? 'FILE_NOT_FOUND' : 'FILE_LOAD_FAILED', error: String(message) });
+    });
+  });
+}
+
 export default {
   me:{},
   init: function(me, clickCallback) {
     this.clickCallback = clickCallback;
     this.me = me;
   },
-  showInfo: function (me, fileId) {
+  showInfo: async function (me, fileId) {
     var _this = this;
+    me.fileInfoFileId = fileId;
 
-    me.api.get('file/' + fileId + '?fields=any&locale=' + me.lang.locale(), function (o) {
-      me.file = o[0];
-
-      if (me.file.customFields) {
-        me.file.customFields = me.file.customFields.filter((cf) => cf.value !== "" && cf.value != null);
+    var file;
+    var canDownload;
+    try {
+      file = await _this.loadFile(me, fileId);
+      // A file clicked while this one was loading wins
+      if (me.fileInfoFileId !== fileId) {
+        return;
       }
+      me.canUseFile = false;
+      me.file = file;
+      canDownload = _this.showFileInfo(me, _this);
+    } catch (failure) {
+      if (failure.reason) {
+        me._settleSelectedFile(fileId, { status: 'failed', reason: failure.reason, error: failure.error });
+        return;
+      }
+      me._settleSelectedFile(fileId, { status: 'failed', reason: 'FILE_LOAD_FAILED', error: String(failure) });
+      throw failure;
+    }
 
-      me.api.get('file/' + fileId + '/checkpermissions', function (permissions) {
-        me.file.permissions = permissions[0];
+    // The CDN decision can still disable the button, so canUse waits for it
+    await me.cdnReady;
+    if (me.file !== file) {
+      return;
+    }
+    me.canUseFile = canDownload && !_this.isBlockedByCdn(me);
+    me._settleSelectedFile(fileId, { status: 'ready', canUse: me.canUseFile });
+  },
+  loadFile: async function (me, fileId) {
+    var file = (await get(me, 'file/' + fileId + '?fields=any&locale=' + me.lang.locale(), 'Failed to get file data'))[0];
+    if (!file) {
+      throw { reason: 'FILE_NOT_FOUND', error: '' };
+    }
 
-        me.api.get('file/' + fileId + '/usage?fields=any', function (usage) {
-          me.file.usage = usage;
+    if (file.customFields) {
+      file.customFields = file.customFields.filter((cf) => cf.value !== "" && cf.value != null);
+    }
 
-          me.api.get('file/' + fileId + '/license?fields=rightsExists,rightsInformation,licenseInformation,downloadWarning,lockFile,useFrom,useTo', function (licenses) {
-            me.file.license = licenses[0];
-
-            me.api.get('file/' + fileId + '/aialttext?check=1', function (aiAltText) {
-              me.file.aiAltTextCanBeUsed = (aiAltText.validFiletype && aiAltText.processed);
-              _this.showFileInfo(me, _this);
-            }, function (o) {
-              console.error('Error: Failed to get AI Alt text check data');
-              _this.showFileInfo(me, _this);
-            });
-
-          }, function (o) {
-            console.error('Error: Failed to get license data');
-            _this.showFileInfo(me, _this);
-          });
-
-        }, function (o) {
-          me.file.usage = [];
-          console.error('Error: Failed to get file usage data');
-        });
-
-      }, function (o) {
-        console.error('Error: Failed to get permissions data');
-      });
-
-    }, function (o) {
-      console.error('Error: Failed to get file data');
-    });
+    file.permissions = (await get(me, 'file/' + fileId + '/checkpermissions', 'Failed to get permissions data'))[0];
+    file.usage = await get(me, 'file/' + fileId + '/usage?fields=any', 'Failed to get file usage data').catch(() => []);
+    file.license = await get(me, 'file/' + fileId + '/license?fields=rightsExists,rightsInformation,licenseInformation,downloadWarning,lockFile,useFrom,useTo', 'Failed to get license data')
+      .then((licenses) => licenses[0], () => undefined);
+    file.aiAltTextCanBeUsed = await get(me, 'file/' + fileId + '/aialttext?check=1', 'Failed to get AI Alt text check data')
+      .then((aiAltText) => aiAltText.validFiletype && aiAltText.processed, () => undefined);
+    return file;
   },
   showFileInfo: function(me, _this) {
     var canDownload = true;
@@ -415,6 +430,8 @@ export default {
         }
       });
     }
+
+    return canDownload;
   },
   // CDN on: file types the CDN cannot publish can't be used (a temporary URL is never delivered).
   // Not affected by ignorePermissionChecks. Video is never routed to the CDN; 'fileObject' returns the raw file.

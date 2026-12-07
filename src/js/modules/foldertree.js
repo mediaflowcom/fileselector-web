@@ -8,7 +8,10 @@ export default {
     me.api.get(`foldertree?private=${me.config.excludePrivateFolders === true ? "false" : "true"}&public=true&fields=id,name,depth,type&locale=` + me.lang.locale(), function(o){
       me.folders = o;
       _this.initTree(me);
-    }, function(o){console.error('Error: Failed to get foldertree data');})
+    }, function(message){
+      console.error('Error: Failed to get foldertree data');
+      me._settleSelectedFile(me.pendingSelectedFileId, { status: 'failed', reason: 'FILE_LOAD_FAILED', error: String(message) });
+    })
   },
   initTree: function(me) {
     var n, le = me.folders.length, currDepth = -1;

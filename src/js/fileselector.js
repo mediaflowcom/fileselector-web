@@ -17,6 +17,12 @@ import "../css/fileselector.css";
 
 const CDN_MODULE = 'cdn'; // activeModules value that enables the CDN
 
+/** config.selectedFile (an id or { id }, either may be a numeric string) as a number, -1 when there is none. */
+function selectedFileIdOf(selectedFile) {
+	const id = Number(typeof selectedFile === 'object' && selectedFile !== null ? selectedFile.id : selectedFile);
+	return id > 0 ? id : -1;
+}
+
 /**
  * API client for integration-level calls such as users/me, which fail with a token issued for a mapped
  * user (username). Everything else (files, folders, CDN, …) keeps using the main client (me.api).
@@ -122,6 +128,7 @@ export default class FileSelector {
           me.folders = []; // folderTree
           me.files = [];   // files currently listed
           me.file = {};    // file object for currently selected file
+          me.canUseFile = false; // set once the info panel for me.file is ready
           me.item = item;
           me.config = config;
           await initTranslations(me.config.locale); // init before use!!!
@@ -210,6 +217,9 @@ export default class FileSelector {
 	fileClick(me, idx, issearch, fileId) {
 		var id = fileId != null ? fileId : me.files[idx].id;
 		var file = idx >= 0 ? me.files[idx] : { id: id };
+		if (id !== me.pendingSelectedFileId) {
+			me.pendingSelectedFileId = null;
+		}
 		if(typeof(me.config.events) === 'function')
 		  me.config.events('fileClick', {id: file.id, name: file.name, mediaId: file.mediaId, isSearch: issearch, type: file.type ? file.type.type : undefined});
 		me.fileinfo.showInfo(me, id);
@@ -251,10 +261,41 @@ export default class FileSelector {
 	}
 
 	/**
+	 * @public
+	 * Does what "Use this file" does for the file in the info panel. Returns false and does nothing
+	 * until that panel is ready (see the selectedFileReady event) or when the file can't be used.
+	 */
+	useFile() {
+		const me = this;
+		if (me.canUseFile !== true) {
+			return false;
+		}
+		me.fileinfo.btnClick(me, null, null, me.fileinfo);
+		return true;
+	}
+
+	/**
+	 * @private
+	 * Fires selectedFileReady once, for the file passed as config.selectedFile.
+	 */
+	_settleSelectedFile(fileId, result) {
+		const me = this;
+		if (me.pendingSelectedFileId == null || me.pendingSelectedFileId !== fileId) {
+			return;
+		}
+		me.pendingSelectedFileId = null;
+		if (typeof(me.config.events) === 'function') {
+			me.config.events('selectedFileReady', Object.assign({ id: fileId }, result));
+		}
+	}
+
+	/**
 	 * @private
 	 */
 	_init() {
 		const me = this;
+		const selectedFileId = selectedFileIdOf(me.config.selectedFile);
+		me.pendingSelectedFileId = selectedFileId > 0 ? selectedFileId : null;
 		fileview.init(me, me.fileClick);
 		foldertree.init(me, me.folderClick);
 
@@ -293,9 +334,7 @@ export default class FileSelector {
 	 * called by foldertree when folders are loaded
 	 */              
 	_setInitialFile(id, folderid, callback) {
-		if(typeof id === 'object') {
-		  id = id.id || -1;
-		}
+		id = selectedFileIdOf(id);
 
 		if(id < 0 && !folderid) {
 			callback();
@@ -304,21 +343,34 @@ export default class FileSelector {
 		const me = this;
 		if(!folderid) {
 			me.api.get('file/' + id + '/folders', function(o) {
-				if(o.length>0) {					
-					    me._revealFolder(o[0].id);
-						me.showFolder(o[0].id,id);
-						
-				}		
-				callback();		
-			}, function(o) {	
-				callback();		
+				if(o.length>0) {
+					me._showInitialFile(o[0].id, id);
+				} else {
+					me._settleSelectedFile(id, { status: 'failed', reason: 'FILE_NOT_FOUND', error: '' });
+				}
+				callback();
+			}, function(message, info) {
+				me._settleSelectedFile(id, { status: 'failed', reason: info?.status === 404 ? 'FILE_NOT_FOUND' : 'FILE_LOAD_FAILED', error: String(message) });
+				callback();
 			});
 		}
-		else {			
-			me._revealFolder(folderid);
-			me.showFolder(folderid,id);
+		else {
+			me._showInitialFile(folderid, id);
 			callback();
 		}
+	}
+
+	/**
+	 * @private
+	 */
+	_showInitialFile(folderId, fileId) {
+		const me = this;
+		if (!me.folders.some((folder) => folder.id === folderId)) {
+			me._settleSelectedFile(fileId, { status: 'failed', reason: 'FILE_NOT_FOUND', error: '' });
+			return;
+		}
+		me._revealFolder(folderId);
+		me.showFolder(folderId, fileId);
 	}
 
 	/**
