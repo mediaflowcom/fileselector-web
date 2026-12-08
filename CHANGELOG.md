@@ -66,6 +66,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   could show an enlargement warning or change the size fields in the next file's view when the
   window was resized.
 
+### Fixed
+- The file info panel no longer breaks, and "use file" is shown again, for an image whose Creative
+  Commons license has no license type yet (`rightsInformation` is `null`). The type shows as not specified.
+
 # 2.6.0 2026-08-19
 
 ### Added
