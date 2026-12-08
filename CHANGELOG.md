@@ -69,6 +69,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - The file info panel no longer breaks, and "use file" is shown again, for an image whose Creative
   Commons license has no license type yet (`rightsInformation` is `null`). The type shows as not specified.
+- Images picked with a default image size ("Use entire image", "Own format", "Crop freely" and the
+  `cover`/`contain`/`originalSize` sizes) are converted to sRGB. A CMYK image without an embedded
+  colour profile was delivered as CMYK and showed wrong colours on web pages. Predefined formats,
+  including those from `downloadFormats`, are unchanged. Not applied with CDN on.
 
 # 2.6.0 2026-08-19
 
