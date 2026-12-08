@@ -136,7 +136,7 @@ app.get('/my-plugin/mediaflow-token', requireEditor, async (req, res) => {
 Protect the endpoint with the host platform's own editor authentication, and don't cache its response.
 
 ## GIF images
-A cropped or resized rendering can't be a GIF, so GIFs are always delivered as the original file, with or without the CDN, to keep their animation. Their cropper shows only the filename and alt-text fields (`forceAltText` still applies): predefined formats, `downloadFormat: 'fixed'`, `defaults.width`/`height` and cropping don't apply, and `width`/`height` in the file object are the original's.
+A cropped or resized rendering can't be a GIF, so GIFs are always delivered as the original file, with or without the CDN, to keep their animation. Their cropper hides the format and size rows (`forceAltText` still applies): predefined formats, `downloadFormat: 'fixed'`, `defaults.width`/`height`, `defaults.imageDownloadFileType` and cropping don't apply, and `width`/`height` in the file object are the original's.
 
 ## CDN support
 CDN is **opt-in per integration**: set `useCdn: true` in the config. The default is `false` and will stay `false` — the file selector is loaded live by every installed integration, and integrations that don't understand CDN URLs must keep getting today's behaviour. Without `useCdn: true`, `users/me` and `cdn/resources` are never called.

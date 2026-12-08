@@ -47,11 +47,6 @@ export function isVideo(file) {
   return file?.type?.type === 'video';
 }
 
-// Renderings (crop/resize) cannot output GIF, so a GIF must be delivered as the original to keep its animation.
-export function isGif(file) {
-  return (file?.type?.extension ?? '').toLowerCase() === 'gif';
-}
-
 /**
  * Whether the CDN can publish this file.
  * Images (101-199), PDF (201), SVG (230) and audio (300-399). Video is handled outside the CDN.
