@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 # 2.7.0 Unreleased
 
 ### Added
+- Loop checkbox in the video settings: the embed code loops the video. `loop` is returned in the
+  success callback and read back from `selectedFile.loop`.
+- `setFilename` setting (default `true`): `false` hides the filename field in the cropper.
+  The success callback's `filename` still uses the file's own name.
 - `getAccessToken` and `getIntegrationAccessToken` settings (`auth: 'accesstoken'`): async callbacks
   that return a token (string or `{ access_token, expires_in, token_type }`) from the integration's backend.
   The token is renewed before it expires and on a `401`, and the request is retried once. Static
@@ -50,6 +54,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Video is not affected by CDN on/off.
 - The API service accepts `202`/`204` responses, reports network errors to the error
   callback and passes the status and error body as a second argument.
+- SVG files open the edit view without cropping: no crop box and no size or format fields, only
+  file name, alt text, description and link. The file object has the user's edits, `url` points to
+  the original SVG and `cropFormat` is left out. The edits are not saved in Mediaflow. Other vector
+  files (EPS, AI) are delivered directly, as before.
+- The `cropperViewReady` event now also fires for SVG files. There is no `cropper` then, and
+  `cropperview.changeFormat` does nothing for an SVG.
+
+### Fixed
+- Going back from the cropper now shuts the cropper down. Before, a cropper from an earlier image
+  could show an enlargement warning or change the size fields in the next file's view when the
+  window was resized.
+
+### Fixed
+- The file info panel no longer breaks, and "use file" is shown again, for an image whose Creative
+  Commons license has no license type yet (`rightsInformation` is `null`). The type shows as not specified.
 - Images picked with a default image size ("Use entire image", "Own format", "Crop freely" and the
   `cover`/`contain`/`originalSize` sizes) are converted to sRGB. A CMYK image without an embedded
   colour profile was delivered as CMYK and showed wrong colours on web pages. Predefined formats,

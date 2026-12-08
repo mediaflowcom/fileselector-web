@@ -11,6 +11,7 @@ import movieview from './modules/movieview';
 import toparea from './modules/toparea';
 import { getCdnMode, isCdnSupported, isDownloadDenied, isVideo, showCdnError, publish } from './services/cdn';
 import { assetFields, withCdn } from './helpers/fileresult';
+import { isSvg } from './helpers/filetype';
 
 import "../css/cropper.min.css";
 import "../css/fileselector.css";
@@ -226,7 +227,7 @@ export default class FileSelector {
 			return;
 		}
 
-		if (me.file.type.type === 'image') {
+		if (me.file.type.type === 'image' || isSvg(me.file)) {
 			me.cropperview.showCropper(me);
 		} else if (me.config.downloadFormat === 'original' && me.file.type.type !== 'video') {
 			me.clickDone();
@@ -240,7 +241,7 @@ export default class FileSelector {
 	btnBackClick(me) {
 		if(typeof(me.config.events)==='function')
 		  me.config.events('fileDeselected', {});
-		if(me.file.type.type == 'image')
+		if(me.file.type.type == 'image' || isSvg(me.file))
 		   me.cropperview.hideCropper(me);
 		if(me.file.type.type == 'video')
 		   movieview.hideMovieView(me);		   
@@ -268,6 +269,7 @@ export default class FileSelector {
 		if(me.config.selectedFile && typeof me.config.selectedFile === 'object' && me.config.selectedFile.basetype === 'video') {
 		   var autoPlay = me.config.selectedFile.autoPlay === undefined ? false : me.config.selectedFile.autoPlay;
 		   var startTime =  me.config.selectedFile.startTime === undefined ? false : me.config.selectedFile.startTime;		   
+		   var loop = me.config.selectedFile.loop === true;
 		   var embedMethod = me.config.selectedFile.embedMethod;
 		   if(autoPlay === undefined) {
 			   if(me.config.allowJSVideo) 
@@ -275,7 +277,7 @@ export default class FileSelector {
 			   else
 			     embedMethod = 'iframe';
 		   }
-		   movieview.init(me, me.btnBackClick, embedMethod,startTime, autoPlay); 
+		   movieview.init(me, me.btnBackClick, embedMethod,startTime, autoPlay, loop); 
 		}
 		else {
 		   var method = 'javascript';
@@ -283,7 +285,7 @@ export default class FileSelector {
 		     method = 'iframe';
 		   if(me.config.allowIframeVideo === false)
 		     method = 'javascript';
-		   movieview.init(me, me.btnBackClick,method,0,false);
+		   movieview.init(me, me.btnBackClick,method,0,false,false);
 		}
 		return me;
 	}		
@@ -476,6 +478,10 @@ export default class FileSelector {
 			if (me.config.returnValue === 'fileObject') {
 				me.config.success(me.file);
 				return true;
+			}
+			// The edit view holds the user's filename, alt text and description; the original-file path below would drop them.
+			if(isSvg(me.file) && me.cropperviewVisible) {
+				return me.cropperview.clickDone(me);
 			}
 			if((me.file.type.type != 'image' && me.file.type.type != 'video') || me.config.downloadFormat === 'original') {
 				if(me.isDownloading)
