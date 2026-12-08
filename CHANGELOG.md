@@ -11,6 +11,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   success callback and read back from `selectedFile.loop`.
 - `setFilename` setting (default `true`): `false` hides the filename field in the cropper.
   The success callback's `filename` still uses the file's own name.
+- SVG cleaning. Before an SVG is delivered it is read back and everything that can run code is
+  removed (`<script>`, `<foreignObject>`, `on…` attributes, `javascript:` links), as are external
+  `href`s. External `url()` in CSS is not removed. The file object gets `svgContent` (the cleaned SVG) and
+  `svgSanitized`; `url` still serves the original, so integrations must use `svgContent`. A notice
+  in the edit view says when something was removed. New events `svgSanitized` and
+  `svgCleaningFailed`. See README, "SVG cleaning".
+- `npm test` runs unit tests (Node's test runner with jsdom).
 - `getAccessToken` and `getIntegrationAccessToken` settings (`auth: 'accesstoken'`): async callbacks
   that return a token (string or `{ access_token, expires_in, token_type }`) from the integration's backend.
   The token is renewed before it expires and on a `401`, and the request is retried once. Static

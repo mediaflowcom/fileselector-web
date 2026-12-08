@@ -135,6 +135,23 @@ app.get('/my-plugin/mediaflow-token', requireEditor, async (req, res) => {
 
 Protect the endpoint with the host platform's own editor authentication, and don't cache its response.
 
+## SVG cleaning
+An SVG is delivered as a URL to the file exactly as it is stored in Mediaflow. A script inside it runs when someone opens the file at its own address, so before the file object reaches `success` the file selector reads the SVG back, removes what can run code and `href`s to files outside it, and adds the result to the file object:
+
+- `svgContent`: the cleaned SVG document as text. **Store or embed this, not `url`**: `url` (and `cdn.url`) still serves the original file.
+- `svgSanitized`: `true` when something was removed. A change of formatting alone does not count.
+
+Removed: `<script>`, `<foreignObject>`, HTML elements, animation elements (`<set>`, `<animate>`, …), every `on…` attribute, `javascript:` and other unsafe links, and `href`/`xlink:href` on anything but `<a>` that is not an internal `#reference` (or, on `<image>`/`<feImage>`, an embedded PNG, JPEG, GIF or WebP `data:` image). Kept: `width`, `height`, `viewBox`, `preserveAspectRatio`, shapes, styles, gradients, text and ordinary links. Editor metadata (Inkscape, Illustrator) is dropped too, without counting as removed. Not removed: `url()` in CSS (`@import`, `fill: url(https://…)`), which can load outside files but can't run code.
+
+- `returnValue: 'fileObject'` and `downloadFormat: 'stream'` deliver no file, so they get no `svgContent`.
+- When something was removed in the edit view, a notice is shown there as the file is delivered.
+- Events: `svgSanitized` (`{ id, mediaId, removed }`, where `removed` lists `{ element, attribute? }`) and `svgCleaningFailed` (`{ id, mediaId, error }`).
+- If the SVG can't be read or isn't a valid SVG document, nothing is delivered and an error is shown.
+- With CDN delivery the file selector waits (up to 15 s) for the resource to be `completed` before reading it, whether or not `cdnWaitForReady` is set.
+- Without CDN and without the edit view (an SVG delivered straight from `clickDone()` without `permanentURL`), reading the file back uses the temporary download URL, so that download is logged once more in Mediaflow.
+
+**Translations:** `CROPPER_SVG_CLEANED` and `CROPPER_SVG_CLEANING_FAILED` should be added to the `fileSelector` dictionary. Until then English fallback texts are used.
+
 ## CDN support
 CDN is **opt-in per integration**: set `useCdn: true` in the config. The default is `false` and will stay `false` — the file selector is loaded live by every installed integration, and integrations that don't understand CDN URLs must keep getting today's behaviour. Without `useCdn: true`, `users/me` and `cdn/resources` are never called.
 

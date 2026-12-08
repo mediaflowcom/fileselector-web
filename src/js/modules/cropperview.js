@@ -4,6 +4,7 @@ import Cropper from 'cropperjs';
 import { getCdnMode, isCdnSupported, isDownloadDenied, showCdnError, buildImageParams, fileTypeFor, publish } from '../services/cdn';
 import { assetFields, withCdn, isCropped } from '../helpers/fileresult';
 import { isSvg } from '../helpers/filetype';
+import { addCleanedSvg, showSvgCleaningError, translateSvgCleaning } from '../services/svgcleaning';
 
 export default {
   me:{},
@@ -1010,14 +1011,37 @@ export default {
     const params = isSvg(me.file) ? {} : buildImageParams(me, sel);
 
     publish(me, me.file, params).then(function(result) {
-      me.isDownloading = false;
       const successObject = withCdn(_this.buildSuccessObject(me, sel, result.url, fileTypeFor(me, params)), result.cdn);
+      if (isSvg(me.file)) {
+        _this.deliverCleanedSvg(me, successObject);
+        return;
+      }
+      me.isDownloading = false;
       _this.showDoneButtonDone(me);
       me.config.success(successObject);
     }, function(err) {
       me.isDownloading = false;
       _this.resetDoneButton(me);
       showCdnError(me, 'CDN_CREATE_FAILED', err);
+    });
+  },
+
+  // The notice element is taken now: by the time cleaning finishes the user may have opened another file.
+  deliverCleanedSvg: function(me, successObject) {
+    const _this = this;
+    const notice = me.cropperWarning;
+    addCleanedSvg(me, successObject).then(function(result) {
+      me.isDownloading = false;
+      if (result.svgSanitized) {
+        notice.textContent = translateSvgCleaning(me, 'CROPPER_SVG_CLEANED');
+        notice.style.display = 'block';
+      }
+      _this.showDoneButtonDone(me);
+      me.config.success(result);
+    }, function(err) {
+      me.isDownloading = false;
+      _this.resetDoneButton(me);
+      showSvgCleaningError(me, err);
     });
   },
 
@@ -1034,6 +1058,10 @@ export default {
           try {
             var o = JSON.parse(xhr.responseText);
             const fileType = o.url.split('.').pop();
+            if (isSvg(me.file)) {
+              _this.deliverCleanedSvg(me, _this.buildSuccessObject(me, sel, o.url, fileType));
+              return;
+            }
 
             me.isDownloading = false;
             setTimeout(function () {

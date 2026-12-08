@@ -9,6 +9,8 @@
  * integration owns the rest of the lifecycle (PUT/PATCH/DELETE) via cdn.resourceId.
  */
 
+import { translateOrFallback } from '../helpers/translatefallback';
+
 // Used until the keys exist in the fileSelector dictionary
 const FALLBACK_TEXTS = {
   CDN_INIT_FAILED: 'Could not determine the CDN settings. Please reload the page or contact your administrator.',
@@ -21,16 +23,9 @@ const RETRY_DELAY = 1000; // ms - one automatic retry of POST cdn/resources on 5
 const READY_POLL_INTERVAL = 2000; // ms
 const READY_POLL_TIMEOUT = 15000; // ms
 
-/**
- * Translate a CDN key, falling back to English while the key is missing in the dictionary.
- * (A missing key is returned by the translation service as "[fileSelector.section.key]".)
- */
+/** Translate a CDN key, falling back to English while the key is missing in the dictionary. */
 export function translateCdn(me, key) {
-  const text = me.lang.translate(key);
-  if (typeof text !== 'string' || text.length === 0 || text.startsWith('[')) {
-    return FALLBACK_TEXTS[key] ?? key;
-  }
-  return text;
+  return translateOrFallback(me, key, FALLBACK_TEXTS[key] ?? key);
 }
 
 /**
@@ -124,8 +119,8 @@ export async function createResource(me, file) {
   return o;
 }
 
-/** Optional (config.cdnWaitForReady): poll until the resource is 'completed'. */
-async function waitForReady(me, resource) {
+/** Poll until the resource is 'completed': with config.cdnWaitForReady, and before an SVG is read back. */
+export async function waitForReady(me, resource) {
   if (resource.status === 'completed') return resource;
   const until = Date.now() + READY_POLL_TIMEOUT;
   while (Date.now() < until) {

@@ -12,6 +12,7 @@ import toparea from './modules/toparea';
 import { getCdnMode, isCdnSupported, isDownloadDenied, isVideo, showCdnError, publish } from './services/cdn';
 import { assetFields, withCdn } from './helpers/fileresult';
 import { isSvg } from './helpers/filetype';
+import { addCleanedSvg, showSvgCleaningError } from './services/svgcleaning';
 
 import "../css/cropper.min.css";
 import "../css/fileselector.css";
@@ -514,7 +515,7 @@ export default class FileSelector {
 								if(xhr.status === 200 || xhr.status === 201) {
 									try {
 										var o = JSON.parse(xhr.responseText);
-										me.config.success(me._buildFileResult(o.url));
+										me._deliver(me._buildFileResult(o.url));
 									} catch(e) {
 										alert(me.lang.translate('DOWNLOAD_FAILED'));
 									}
@@ -524,7 +525,7 @@ export default class FileSelector {
 						xhr.send();
 					} else {
 						setTimeout(function() { 
-							me.config.success(me._buildFileResult(downloadURL));
+							me._deliver(me._buildFileResult(downloadURL));
 						}, 5);
 					}
 				}, function(o) {
@@ -599,6 +600,23 @@ export default class FileSelector {
 
 	/**
 	 * @private
+	 * Hands the file object to the integration. An SVG is cleaned first, see services/svgcleaning.
+	 */
+	_deliver(fileResult) {
+		const me = this;
+		if (isSvg(me.file)) {
+			addCleanedSvg(me, fileResult).then(function(result) {
+				me.config.success(result);
+			}, function(err) {
+				showSvgCleaningError(me, err);
+			});
+			return;
+		}
+		me.config.success(fileResult);
+	}
+
+	/**
+	 * @private
 	 * CDN delivery for non-image files / downloadFormat 'original' (no transform parameters).
 	 * Replaces downloads/0 and the permanentURL request - a temporary URL is never delivered.
 	 */
@@ -616,7 +634,7 @@ export default class FileSelector {
 		publish(me, me.file, {}).then(function(result) {
 			me.isDownloading = false;
 			const fileResult = withCdn(me._buildFileResult(result.url), result.cdn);
-			me.config.success(fileResult);
+			me._deliver(fileResult);
 		}, function(err) {
 			me.isDownloading = false;
 			showCdnError(me, 'CDN_CREATE_FAILED', err);
