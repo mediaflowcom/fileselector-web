@@ -651,9 +651,11 @@ export default {
       if (me.formats[selectedFormatValue].width === -1 && me.formats[selectedFormatValue].height === -1) {
         me.lastEntered.w = me.file.width; // set width to original image width
         me.lastEntered.h = me.file.height; // set height to original image height
-        var canvasData = me.cropper.getCanvasData();
-        me.cropper.setAspectRatio(me.file.width / me.file.height);
-        me.cropper.setCropBoxData({top:0, left:0, width:canvasData.width, height:canvasData.height});
+        if (me.cropper) {
+          var canvasData = me.cropper.getCanvasData();
+          me.cropper.setAspectRatio(me.file.width / me.file.height);
+          me.cropper.setCropBoxData({top:0, left:0, width:canvasData.width, height:canvasData.height});
+        }
       }// "Keep Ratio"?
       else if(this.isKeepRatioFormatSelected(me.formats[selectedFormatValue])) {
         this.handleKeepRatioFormat(me, me.formats[selectedFormatValue]);
@@ -661,7 +663,7 @@ export default {
         me.lastEntered.w = me.formats[selectedFormatValue].width;
         me.lastEntered.h = me.formats[selectedFormatValue].height;
         me.lastEntered.direction = 'w';
-        me.cropper.setAspectRatio(me.formats[selectedFormatValue].width / me.formats[selectedFormatValue].height);
+        me.cropper?.setAspectRatio(me.formats[selectedFormatValue].width / me.formats[selectedFormatValue].height);
       }
 
       me.widthInputRow.style.display = 'none';
@@ -672,9 +674,9 @@ export default {
       me.widthInputRow.style.display = '';
       me.heightInputRow.style.display = '';
       if (selectedFormatValue === -1) { // beskär fritt
-        me.cropper.setAspectRatio(NaN);
+        me.cropper?.setAspectRatio(NaN);
 
-        if (me.config?.defaults?.format === -1) {
+        if (me.config?.defaults?.format === -1 && me.cropper) {
           // (Very) special case when using defaults and format -1 ("Free crop")
           // As "setAspectRatio(NaN)" recalculates the cropper box, we need to do some math to match this.
           const canvasData = me.cropper.getCanvasData();
@@ -707,14 +709,16 @@ export default {
         }
       }
       else if (selectedFormatValue === -2) { // ange eget format
-        me.cropper.setAspectRatio(me.lastEntered.w / me.lastEntered.h);
+        me.cropper?.setAspectRatio(me.lastEntered.w / me.lastEntered.h);
       }
       if (selectedFormatValue === -3) { // hela bilden
         me.lastEntered.w = me.file.width; // set width to original image width
         me.lastEntered.h = me.file.height; // set height to original image height
-        var canvasData = me.cropper.getCanvasData();
-        me.cropper.setAspectRatio(me.file.width / me.file.height);
-        me.cropper.setCropBoxData({ width: canvasData.width, height: canvasData.height });
+        if (me.cropper) {
+          var canvasData = me.cropper.getCanvasData();
+          me.cropper.setAspectRatio(me.file.width / me.file.height);
+          me.cropper.setCropBoxData({ width: canvasData.width, height: canvasData.height });
+        }
       }
     }
   },
@@ -879,13 +883,17 @@ export default {
         ww = widthInput;
         hh = heightInput;
       }
-      canvasData = me.cropper.getCanvasData();
-      cropperData = me.cropper.getData();
+      // Without a cropper (defaults.disableCropper) there is no crop box: the whole image is used.
+      if (me.cropper) {
+        canvasData = me.cropper.getCanvasData();
+        cropperData = me.cropper.getData();
 
-      // cropper values inluded in url
-      urlParams += '&x1=' + Math.round(cropperData.x) + '&y1=' + Math.round(cropperData.y) +
-        '&x2=' + Math.round(cropperData.x + cropperData.width) + '&y2=' + Math.round(cropperData.y + cropperData.height) +
-        '&sw=' + canvasData.naturalWidth + '&sh=' + canvasData.naturalHeight + '&w=' + ww + '&h=' + hh + '&permalink=true&stretch=1';
+        // cropper values inluded in url
+        urlParams += '&x1=' + Math.round(cropperData.x) + '&y1=' + Math.round(cropperData.y) +
+          '&x2=' + Math.round(cropperData.x + cropperData.width) + '&y2=' + Math.round(cropperData.y + cropperData.height) +
+          '&sw=' + canvasData.naturalWidth + '&sh=' + canvasData.naturalHeight;
+      }
+      urlParams += '&w=' + ww + '&h=' + hh + '&permalink=true&stretch=1';
     }
     else if ([-100, -101, -102].includes(selectedFormatValue)) { // -100: cover, -101: contain, -102: originalSize
       const fileWidth = me.file.width;

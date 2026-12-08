@@ -73,6 +73,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cover`/`contain`/`originalSize` sizes) are converted to sRGB. A CMYK image without an embedded
   colour profile was delivered as CMYK and showed wrong colours on web pages. Predefined formats,
   including those from `downloadFormats`, are unchanged. Not applied with CDN on.
+- `defaults.disableCropper: true` with a default image size (`defaults.format` such as `-3`, "Use
+  entire image") no longer throws a `TypeError` when the cropper opens or when the file is used.
+  Without a cropper the whole image is delivered at the given size, with no crop coordinates.
 
 # 2.6.0 2026-08-19
 
