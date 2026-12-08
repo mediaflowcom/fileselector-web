@@ -190,12 +190,6 @@ export function buildImageParams(me, sel) {
   if (v < 0 && ['jpg', 'png', 'webp'].includes(dft)) {
     p.f = dft === 'jpg' ? 'jpeg' : dft;
   }
-
-  // CDN 1.0.0: transformed GIF requests need an explicit format (otherwise 500 for some clients)
-  const ext = (me.file?.type?.extension ?? '').toLowerCase();
-  if (ext === 'gif' && !p.f && Object.keys(p).length > 0) {
-    p.f = 'webp';
-  }
   return p;
 }
 
