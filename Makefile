@@ -2,12 +2,9 @@
 # Runbook: RELEASING.md
 -include .env
 
-STATIC_HOST ?= 178.174.209.211
-UPLOAD_USER ?= staticuser
-ADMIN_USER  ?= adminuser
-JS_DIR      ?= /ssddata/static/js
-CSS_DIR     ?= /ssddata/static/css
-PUBLIC_URL  ?= https://mfstatic.com
+# The server's address, accounts and paths come from the git-ignored .env, because this repo is public.
+CONNECTION_VARS := STATIC_HOST UPLOAD_USER ADMIN_USER JS_DIR CSS_DIR
+PUBLIC_URL ?= https://mfstatic.com
 
 VERSION   := $(shell node -p "require('./package.json').version")
 JS_FILES  := fileselector.min.js
@@ -15,16 +12,17 @@ CSS_FILES := fileselector.min.css fileselector.css
 REMOTE_FILES  := $(addprefix $(JS_DIR)/,$(JS_FILES)) $(addprefix $(CSS_DIR)/,$(CSS_FILES))
 BACKUP_SUFFIX := _backup$(shell date +%Y%m%d)
 
-.PHONY: help build publish confirm mfstatic-ssh upload revert gzip verify
+.PHONY: help build publish confirm check-connection mfstatic-ssh upload revert gzip verify
 
 help:
 	@echo "make build    - clean install and build dist/"
 	@echo "make publish  - build, upload, gzip and verify fileselector $(VERSION) on $(PUBLIC_URL)"
-	@echo "make mfstatic-ssh - open a shell on $(STATIC_HOST) as $(UPLOAD_USER)"
-	@echo "make upload   - copy dist/ files to $(STATIC_HOST) as $(UPLOAD_USER)"
+	@echo "make mfstatic-ssh - open a shell on STATIC_HOST as UPLOAD_USER"
+	@echo "make upload   - copy dist/ files to STATIC_HOST as UPLOAD_USER"
 	@echo "make revert   - restore the newest _backupYYYYMMDD (or BACKUP=YYYYMMDD) and regenerate the .gz files"
-	@echo "make gzip     - regenerate the .gz files on $(STATIC_HOST) as $(ADMIN_USER)"
+	@echo "make gzip     - regenerate the .gz files on STATIC_HOST as ADMIN_USER"
 	@echo "make verify   - compare $(PUBLIC_URL) (plain and gzip) with dist/"
+	@echo "Set $(CONNECTION_VARS) in .env (copy .env.example)."
 
 build:
 	npm ci
@@ -32,6 +30,7 @@ build:
 
 # Sub-makes, not prerequisites: under make -j prerequisites run in parallel, uploading before the confirm.
 publish:
+	$(MAKE) check-connection
 	$(MAKE) confirm
 	$(MAKE) build
 	$(MAKE) upload
@@ -41,13 +40,17 @@ publish:
 confirm:
 	@read -p "Publish fileselector $(VERSION) to production ($(PUBLIC_URL))? [y/N] " answer && [ "$$answer" = y ]
 
-mfstatic-ssh:
+check-connection:
+	@missing="$(strip $(foreach var,$(CONNECTION_VARS),$(if $($(var)),,$(var))))"; \
+	[ -z "$$missing" ] || { echo "Set $$missing in .env (copy .env.example)."; exit 1; }
+
+mfstatic-ssh: check-connection
 	ssh $(UPLOAD_USER)@$(STATIC_HOST)
 
 # Copied, not moved, so production never serves a 404 between the backup and the upload.
 # An existing backup from today is kept: it holds the release before today's first upload.
 # So a failed copy must never take the backup name; the partial name stays outside revert's _backup* glob.
-upload:
+upload: check-connection
 	ssh $(UPLOAD_USER)@$(STATIC_HOST) '\
 		for file in $(REMOTE_FILES); do \
 			backup="$${file}$(BACKUP_SUFFIX)"; \
@@ -58,7 +61,7 @@ upload:
 	scp $(addprefix dist/,$(JS_FILES)) $(UPLOAD_USER)@$(STATIC_HOST):$(JS_DIR)/
 	scp $(addprefix dist/css/,$(CSS_FILES)) $(UPLOAD_USER)@$(STATIC_HOST):$(CSS_DIR)/
 
-revert:
+revert: check-connection
 	@date="$(BACKUP)"; \
 	if [ -z "$$date" ]; then \
 		date=$$(ssh $(UPLOAD_USER)@$(STATIC_HOST) 'ls -1 $(addsuffix _backup*,$(REMOTE_FILES)) 2>/dev/null' | sed 's/.*_backup//' | grep -E '^[0-9]{8}$$' | sort -u | tail -1); \
@@ -78,7 +81,7 @@ revert:
 
 # nginx serves the .gz when one exists, so a stale .gz keeps serving the old release.
 # -f because -k alone refuses to overwrite the previous release's .gz.
-gzip:
+gzip: check-connection
 	ssh -t $(ADMIN_USER)@$(STATIC_HOST) '\
 		cd $(JS_DIR) && sudo gzip -kf --best $(JS_FILES) && \
 		cd $(CSS_DIR) && sudo gzip -kf --best $(CSS_FILES)'
