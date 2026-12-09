@@ -333,11 +333,13 @@ export default {
       // CCL
       if (me.file.license.rightsExists === 5) {
         let licenseTypeText = "";
-        if(me.file.license.rightsInformation.indexOf("CC") === 0) {
-          const licType = me.file.license.rightsInformation.replace(" ", "_").replace(/-/g, "_"); // /g => replace all
+        // Mediaflow leaves rightsInformation null when CC is first set without choosing a type.
+        const ccType = me.file.license.rightsInformation ?? "0";
+        if(ccType.indexOf("CC") === 0) {
+          const licType = ccType.replace(" ", "_").replace(/-/g, "_"); // /g => replace all
           licenseTypeText = me.lang.translate(licType);
         }
-        else if(me.file.license.rightsInformation === "0"){
+        else if(ccType === "0"){
           licenseTypeText = me.lang.translate("LICENSE_RIGHTS_0");
         }
         fileInfoData += `<label>${me.lang.translate('LICENSE_TYPE')}</label><div class="mf-license-cc-type">${licenseTypeText}</div>`;
