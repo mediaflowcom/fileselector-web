@@ -59,6 +59,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   types the CDN can't publish (fonts, Office documents, archives) show an error. The info
   panel disables "use file" for unsupported types.
 - Video is not affected by CDN on/off.
+- GIF images are delivered as the original file, so animated GIFs keep their animation (they used
+  to arrive as a still JPG: a cropped or resized rendering can't be a GIF). Their cropper hides
+  the format and size rows; `forceAltText` still applies. Predefined formats, `downloadFormat: 'fixed'`,
+  `defaults.imageDownloadFileType` and cropping don't apply to GIFs. With CDN on, a GIF gets no transform parameters (it used to be forced to WebP).
+  The file object's `cropFormat` is `'0'` (the original) for GIFs.
 - The API service accepts `202`/`204` responses, reports network errors to the error
   callback and passes the status and error body as a second argument.
 - SVG files open the edit view without cropping: no crop box and no size or format fields, only
@@ -76,6 +81,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - The file info panel no longer breaks, and "use file" is shown again, for an image whose Creative
   Commons license has no license type yet (`rightsInformation` is `null`). The type shows as not specified.
+- Images picked with a default image size ("Use entire image", "Own format", "Crop freely" and the
+  `cover`/`contain`/`originalSize` sizes) are converted to sRGB. A CMYK image without an embedded
+  colour profile was delivered as CMYK and showed wrong colours on web pages. Predefined formats,
+  including those from `downloadFormats`, are unchanged. Not applied with CDN on.
 
 # 2.6.0 2026-08-19
 

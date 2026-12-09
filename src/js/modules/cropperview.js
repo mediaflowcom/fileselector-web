@@ -3,8 +3,8 @@
 import Cropper from 'cropperjs';
 import { getCdnMode, isCdnSupported, isDownloadDenied, showCdnError, buildImageParams, fileTypeFor, publish } from '../services/cdn';
 import { assetFields, withCdn, isCropped } from '../helpers/fileresult';
-import { isSvg } from '../helpers/filetype';
 import { addCleanedSvg, showSvgCleaningError, translateSvgCleaning } from '../services/svgcleaning';
+import { isGif, isSvg } from '../helpers/filetype';
 
 export default {
   me:{},
@@ -49,6 +49,7 @@ export default {
     // Used when we are not going to crop - but just, for example, reduce the size of an image.
     const disableCropper = me.config?.defaults?.disableCropper ?? false;
     const isSvgFile = isSvg(me.file);
+    const deliversOriginal = isGif(me.file);
     const hideLeftPaneCropperFileData = me.config.hideLeftPaneCropperFileData === true;
     // Hide "Use entire image", "Own format" and "Crop freely" - only predefined formats can be chosen.
     // Ignored when there are no predefined formats, so the list is never empty.
@@ -122,6 +123,7 @@ export default {
     if(me.config.allowSelectFormat === false || isSvgFile){
       trn.style.display='none';
     }
+    trn.hidden = deliversOriginal;
     var tdn = document.createElement('td');
     tdn.innerText = me.lang.translate('CROPPER_IMAGESIZE');
     tdn.className = 'mf-hdr';
@@ -186,6 +188,7 @@ export default {
     me.widthInputRow.appendChild(tdn);
     if(me.formats.length > 0 || isSvgFile)
       me.widthInputRow.style.display = 'none';
+    me.widthInputRow.hidden = deliversOriginal;
     tbl.appendChild(me.widthInputRow);
     // #endregion
     
@@ -210,6 +213,7 @@ export default {
     me.heightInputRow.appendChild(tdn);
     if(me.formats.length > 0 || isSvgFile)
       me.heightInputRow.style.display = 'none';
+    me.heightInputRow.hidden = deliversOriginal;
     tbl.appendChild(me.heightInputRow);
     // #endregion
 
@@ -444,6 +448,8 @@ export default {
     if(disableCropper !== true && !isSvgFile){
       me.cropper = new Cropper(img, {
         aspectRatio: aspectRatio,
+        autoCrop: !deliversOriginal,
+        dragMode: deliversOriginal ? 'none' : 'crop',
         autoCropArea: 1,
         zoomable: false,
         movable: false,
@@ -769,7 +775,7 @@ export default {
     }
 
     var format = -1;
-    if (isSvg(me.file)) {
+    if (isSvg(me.file) || isGif(me.file)) {
       format = 0;
     } else if (me.selectedFormat > 0) {
       format = me.selectedFormat;
@@ -851,6 +857,10 @@ export default {
     const widthInput = me.widthInput.value;
     const heightInput = me.heightInput.value;
 
+    // Renderings (crop/resize) cannot output GIF, so a GIF must be delivered as the original to keep its animation.
+    if (isGif(me.file)) {
+      return { selectedFormatValue: selectedFormatValue, width: me.file.width, height: me.file.height, legacyUrlParams: '&permalink=true', deliversOriginal: true, cropFormat: '0' };
+    }
     if (isSvg(me.file)) {
       return {
         selectedFormatValue: undefined,
@@ -858,7 +868,9 @@ export default {
         height: me.file.height,
         canvasData: undefined,
         cropperData: undefined,
-        legacyUrlParams: '&permalink=true'
+        legacyUrlParams: '&permalink=true',
+        deliversOriginal: true,
+        cropFormat: undefined
       };
     }
 
@@ -945,6 +957,8 @@ export default {
       else if (["png", "webp"].includes(me.file.type.extension)) {
         urlParams += `&format=${me.file.type.extension}`;
       }
+      // The default formats carry no colour profile, so a CMYK or Adobe RGB source would reach the web page unconverted.
+      urlParams += '&profile=srgb';
     }
 
     return {
@@ -993,7 +1007,7 @@ export default {
       cropWidth: cropW,
       cropHeight: cropH,
       isCropped: isCropped(cropX, cropY, cropW, cropH, safeCanvasWidth, safeCanvasHeight),
-      cropFormat: isSvg(me.file) ? undefined : me.formatSelector.options[me.formatSelector.selectedIndex].dataset.id,
+      cropFormat: sel.deliversOriginal ? sel.cropFormat : me.formatSelector.options[me.formatSelector.selectedIndex].dataset.id,
       ...assetFields(me.file)
     };
     if(me.config.useNavigationLink === true && me.navigationLink.value.trim().length > 0) {
@@ -1008,7 +1022,7 @@ export default {
   doCdnDownload: function(me) {
     const _this = this;
     const sel = this.getSelection(me);
-    const params = isSvg(me.file) ? {} : buildImageParams(me, sel);
+    const params = sel.deliversOriginal ? {} : buildImageParams(me, sel);
 
     publish(me, me.file, params).then(function(result) {
       const successObject = withCdn(_this.buildSuccessObject(me, sel, result.url, fileTypeFor(me, params)), result.cdn);
