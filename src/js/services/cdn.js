@@ -10,6 +10,7 @@
  */
 
 import { translateOrFallback } from '../helpers/translatefallback';
+import { isSvg } from '../helpers/filetype';
 
 // Used until the keys exist in the fileSelector dictionary
 const FALLBACK_TEXTS = {
@@ -119,8 +120,8 @@ export async function createResource(me, file) {
   return o;
 }
 
-/** Poll until the resource is 'completed': with config.cdnWaitForReady, and before an SVG is read back. */
-export async function waitForReady(me, resource) {
+/** Poll until the resource is 'completed'. */
+async function waitForReady(me, resource) {
   if (resource.status === 'completed') return resource;
   const until = Date.now() + READY_POLL_TIMEOUT;
   while (Date.now() < until) {
@@ -200,7 +201,8 @@ export function fileTypeFor(me, params) {
  */
 export async function publish(me, file, params) {
   let resource = await createResource(me, file);
-  if (me.config.cdnWaitForReady === true) {
+  // An SVG is read back for cleaning, and its URL serves nothing until the resource is completed.
+  if (me.config.cdnWaitForReady === true || isSvg(file)) {
     resource = await waitForReady(me, resource);
   }
   const cdn = {

@@ -503,6 +503,7 @@ export default class FileSelector {
 					}
 				}
 			  	me.isDownloading = true;
+				const file = me.file;
 				me.api.get('file/' + me.file.id + '/downloads/0', function(o) {
 					me.isDownloading = false;
 					var downloadURL = o[0].downloadURL;
@@ -515,7 +516,7 @@ export default class FileSelector {
 								if(xhr.status === 200 || xhr.status === 201) {
 									try {
 										var o = JSON.parse(xhr.responseText);
-										me._deliver(me._buildFileResult(o.url));
+										me._deliver(file, me._buildFileResult(o.url));
 									} catch(e) {
 										alert(me.lang.translate('DOWNLOAD_FAILED'));
 									}
@@ -525,7 +526,7 @@ export default class FileSelector {
 						xhr.send();
 					} else {
 						setTimeout(function() { 
-							me._deliver(me._buildFileResult(downloadURL));
+							me._deliver(file, me._buildFileResult(downloadURL));
 						}, 5);
 					}
 				}, function(o) {
@@ -601,14 +602,18 @@ export default class FileSelector {
 	/**
 	 * @private
 	 * Hands the file object to the integration. An SVG is cleaned first, see services/svgcleaning.
+	 * @param {object} file the file the user chose, taken before any request: me.file may have changed since
 	 */
-	_deliver(fileResult) {
+	_deliver(file, fileResult) {
 		const me = this;
-		if (isSvg(me.file)) {
-			addCleanedSvg(me, fileResult).then(function(result) {
+		if (isSvg(file)) {
+			me.isDownloading = true;
+			addCleanedSvg(me, file, fileResult).then(function(result) {
+				me.isDownloading = false;
 				me.config.success(result);
 			}, function(err) {
-				showSvgCleaningError(me, err);
+				me.isDownloading = false;
+				showSvgCleaningError(me, file, err);
 			});
 			return;
 		}
@@ -631,10 +636,11 @@ export default class FileSelector {
 			return false;
 		}
 		me.isDownloading = true;
-		publish(me, me.file, {}).then(function(result) {
+		const file = me.file;
+		publish(me, file, {}).then(function(result) {
 			me.isDownloading = false;
 			const fileResult = withCdn(me._buildFileResult(result.url), result.cdn);
-			me._deliver(fileResult);
+			me._deliver(file, fileResult);
 		}, function(err) {
 			me.isDownloading = false;
 			showCdnError(me, 'CDN_CREATE_FAILED', err);

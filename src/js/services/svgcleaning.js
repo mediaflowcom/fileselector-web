@@ -6,9 +6,8 @@
  * serves the original: integrations must store or embed svgContent.
  */
 
-import { sanitizeSvg } from '../helpers/svgsanitize';
-import { translateOrFallback } from '../helpers/translatefallback';
-import { waitForReady } from './cdn';
+import { sanitizeSvg } from '../helpers/svgsanitize.js';
+import { translateOrFallback } from '../helpers/translatefallback.js';
 
 const FALLBACK_TEXTS = {
   CROPPER_SVG_CLEANED: 'Content that could run code or load files from elsewhere was removed from this SVG. The cleaned file is used.',
@@ -22,16 +21,14 @@ export function translateSvgCleaning(me, key) {
 
 /**
  * Read the SVG that fileResult.url serves, clean it, and add svgContent and svgSanitized to
- * fileResult. A CDN resource is waited for first, as its URL serves nothing until it is completed.
- * Fires the svgSanitized event when something was removed.
+ * fileResult. Fires the svgSanitized event when something was removed.
+ * @param {object} me the file selector
+ * @param {object} file the file being delivered, taken when the user chose it
+ * @param {object} fileResult the file object for success
  * @returns {Promise<object>} fileResult
  * @throws when the SVG cannot be read or is not an SVG document; nothing may then be delivered
  */
-export async function addCleanedSvg(me, fileResult) {
-  if (fileResult.cdn && fileResult.cdn.status !== 'completed') {
-    const resource = await waitForReady(me, fileResult.cdn);
-    fileResult.cdn.status = resource.status;
-  }
+export async function addCleanedSvg(me, file, fileResult) {
   const response = await fetch(fileResult.url, { credentials: 'omit' });
   if (!response.ok) {
     throw { message: 'ERR:SVG,READ', status: response.status };
@@ -40,16 +37,16 @@ export async function addCleanedSvg(me, fileResult) {
   fileResult.svgContent = svg;
   fileResult.svgSanitized = removed.length > 0;
   if (fileResult.svgSanitized && typeof me.config.events === 'function') {
-    me.config.events('svgSanitized', { id: me.file.id, mediaId: me.file.mediaId, removed: removed });
+    me.config.events('svgSanitized', { id: file.id, mediaId: file.mediaId, removed: removed });
   }
   return fileResult;
 }
 
 /** Report an SVG that could not be cleaned: alert, console and a 'svgCleaningFailed' event. */
-export function showSvgCleaningError(me, error) {
+export function showSvgCleaningError(me, file, error) {
   console.error('SVG cleaning failed', error);
   if (typeof me.config.events === 'function') {
-    me.config.events('svgCleaningFailed', { id: me.file?.id, mediaId: me.file?.mediaId, error: error?.message ?? String(error) });
+    me.config.events('svgCleaningFailed', { id: file.id, mediaId: file.mediaId, error: error?.message ?? String(error) });
   }
   alert(translateSvgCleaning(me, 'CROPPER_SVG_CLEANING_FAILED'));
 }

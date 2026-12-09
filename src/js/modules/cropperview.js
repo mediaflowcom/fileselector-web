@@ -781,8 +781,9 @@ export default {
       format = me.selectedFormat;
     }
     
-    me.api.get('file/' + me.file.id + '/downloads/'+format, function(o){
-      _this.doDownload(me, o);
+    const file = me.file;
+    me.api.get('file/' + file.id + '/downloads/'+format, function(o){
+      _this.doDownload(me, o, file);
     }, 
     function(o) {
       if(o.indexOf('403') >= 0) {
@@ -1023,11 +1024,12 @@ export default {
     const _this = this;
     const sel = this.getSelection(me);
     const params = sel.deliversOriginal ? {} : buildImageParams(me, sel);
+    const file = me.file;
 
-    publish(me, me.file, params).then(function(result) {
+    publish(me, file, params).then(function(result) {
       const successObject = withCdn(_this.buildSuccessObject(me, sel, result.url, fileTypeFor(me, params)), result.cdn);
-      if (isSvg(me.file)) {
-        _this.deliverCleanedSvg(me, successObject);
+      if (isSvg(file)) {
+        _this.deliverCleanedSvg(me, file, successObject);
         return;
       }
       me.isDownloading = false;
@@ -1041,10 +1043,10 @@ export default {
   },
 
   // The notice element is taken now: by the time cleaning finishes the user may have opened another file.
-  deliverCleanedSvg: function(me, successObject) {
+  deliverCleanedSvg: function(me, file, successObject) {
     const _this = this;
     const notice = me.cropperWarning;
-    addCleanedSvg(me, successObject).then(function(result) {
+    addCleanedSvg(me, file, successObject).then(function(result) {
       me.isDownloading = false;
       if (result.svgSanitized) {
         notice.textContent = translateSvgCleaning(me, 'CROPPER_SVG_CLEANED');
@@ -1055,11 +1057,11 @@ export default {
     }, function(err) {
       me.isDownloading = false;
       _this.resetDoneButton(me);
-      showSvgCleaningError(me, err);
+      showSvgCleaningError(me, file, err);
     });
   },
 
-  doDownload: function (me, o) {
+  doDownload: function (me, o, file) {
     const _this = this;
     const sel = this.getSelection(me);
     const downloadURL = o[0].downloadURL + sel.legacyUrlParams;
@@ -1072,8 +1074,8 @@ export default {
           try {
             var o = JSON.parse(xhr.responseText);
             const fileType = o.url.split('.').pop();
-            if (isSvg(me.file)) {
-              _this.deliverCleanedSvg(me, _this.buildSuccessObject(me, sel, o.url, fileType));
+            if (isSvg(file)) {
+              _this.deliverCleanedSvg(me, file, _this.buildSuccessObject(me, sel, o.url, fileType));
               return;
             }
 

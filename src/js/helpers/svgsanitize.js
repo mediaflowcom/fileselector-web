@@ -17,13 +17,17 @@ const CODE_ELEMENTS = ['script', 'foreignobject', 'set', 'animate', 'animatemoti
  * @returns {{svg: string, removed: Array<{element?: string, attribute?: string}>}} the cleaned
  *   document and what was removed that could run code or was an outside href. Editor metadata
  *   that is removed as well (Inkscape, Illustrator) is not listed.
- * @throws {Error} when the markup is not an SVG document
+ * @throws {Error} when the markup is not an SVG document, or writes its SVG elements with a prefix
  */
 export function sanitizeSvg(markup, win = window) {
   const doc = new win.DOMParser().parseFromString(markup, 'image/svg+xml');
   const root = doc.documentElement;
   if (doc.getElementsByTagName('parsererror').length > 0 || root.namespaceURI !== SVG_NAMESPACE || root.localName !== 'svg') {
     throw new Error('not an SVG document');
+  }
+  // DOMPurify matches tag names with their prefix, so <s:rect> would be dropped without being reported.
+  if (hasPrefixedSvgElement(doc)) {
+    throw new Error('SVG elements written with a prefix are not supported');
   }
   // DOMPurify drops CDATA sections, and with them the CSS that <style> often wraps in one.
   replaceCdataWithText(doc);
@@ -40,13 +44,21 @@ export function sanitizeSvg(markup, win = window) {
   purify.sanitize(root, {
     IN_PLACE: true,
     USE_PROFILES: { svg: true, svgFilters: true },
-    ADD_TAGS: ['use']
+    ADD_TAGS: ['use'],
+    ADD_DATA_URI_TAGS: ['feimage'],
+    FORBID_TAGS: ['font']
   });
 
   return {
     svg: new win.XMLSerializer().serializeToString(root),
     removed: purify.removed.filter(couldRunCodeOrLoadContent).map(describeRemoval)
   };
+}
+
+function hasPrefixedSvgElement(doc) {
+  return Array.from(doc.getElementsByTagNameNS(SVG_NAMESPACE, '*')).some(function(element) {
+    return element.prefix !== null;
+  });
 }
 
 function replaceCdataWithText(doc) {

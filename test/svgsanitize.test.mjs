@@ -61,13 +61,15 @@ test('sanitizeSvg_RemovesExternalReferencesButKeepsInternalAndEmbeddedOnes', () 
     '<use href="https://example.com/sprite.svg#p"/>' +
     '<image xlink:href="https://example.com/tracker.png" width="1" height="1"/>' +
     '<image href="data:image/png;base64,iVBORw0KGgo=" width="1" height="1"/>' +
-    '<image href="data:image/svg+xml;base64,PHN2Zz4=" width="1" height="1"/>'
+    '<image href="data:image/svg+xml;base64,PHN2Zz4=" width="1" height="1"/>' +
+    '<filter id="f"><feImage href="data:image/png;base64,iVBORw0KGgo="/><feImage href="https://example.com/f.png"/></filter>'
   ));
 
   assert.match(result.svg, /<use xlink:href="#p"\/>/);
-  assert.match(result.svg, /href="data:image\/png;base64,iVBORw0KGgo="/);
+  assert.match(result.svg, /<image href="data:image\/png;base64,iVBORw0KGgo="/);
+  assert.match(result.svg, /<feImage href="data:image\/png;base64,iVBORw0KGgo="/);
   assert.doesNotMatch(result.svg, /example\.com|image\/svg\+xml/);
-  assert.equal(result.removed.length, 3);
+  assert.equal(result.removed.length, 4);
 });
 
 test('sanitizeSvg_ReportsLinksUnderAnyXlinkPrefixAndAnimationsTargetingLinks', () => {
@@ -124,4 +126,9 @@ test('sanitizeSvg_ReportsNothingWhenOnlyEditorMetadataOrFormattingChanged', () =
 test('sanitizeSvg_RefusesMarkupThatIsNotAnSvgDocument', () => {
   assert.throws(() => clean('<svg><rect></svg>'));
   assert.throws(() => clean('<html xmlns="http://www.w3.org/1999/xhtml"><body/></html>'));
+});
+
+test('sanitizeSvg_RefusesSvgElementsWrittenWithAPrefix', () => {
+  assert.throws(() => clean(svg('<s:rect width="10" height="10"/>', ' xmlns:s="http://www.w3.org/2000/svg"')), /prefix/);
+  assert.throws(() => clean('<s:svg xmlns:s="http://www.w3.org/2000/svg"><s:rect/></s:svg>'), /prefix/);
 });
