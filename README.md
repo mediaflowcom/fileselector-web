@@ -150,10 +150,12 @@ events: function (name, data) {
 }
 ```
 
-- Fired once, only for the file passed as `selectedFile`, and not if the user clicks another file first.
+- Fired once, only for the file passed as `selectedFile`, and not if the user clicks another file or the file list
+  changes (another folder, a search, a new sort or preview size) before the panel is shown.
 - `canUse` is `false` when "Use this file" is disabled: permissions, license, or a file type the CDN can't publish. It is known only once the
   CDN decision is in, so with `useCdn: true` the event can come a little after the panel is shown.
-- `useFile()` returns `false` and does nothing until the panel is ready or when the file can't be used.
+- `useFile()` returns `false` and does nothing until the panel is ready, once the file list changes and clears the panel,
+  or when the file can't be used.
 - `fileClick` still fires for the preselected file as soon as it is found, before the panel has loaded.
 
 ## GIF images

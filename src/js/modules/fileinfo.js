@@ -22,7 +22,7 @@ export default {
   },
   showInfo: async function (me, fileId) {
     var _this = this;
-    var load = me.fileInfoLoad = (me.fileInfoLoad || 0) + 1;
+    var load = me.fileInfoLoad = { fileId: fileId };
     me.canUseFile = false;
 
     var file;
@@ -52,6 +52,16 @@ export default {
     }
     me.canUseFile = canDownload && !_this.isBlockedByCdn(me);
     me._settleSelectedFile(fileId, { status: 'ready', canUse: me.canUseFile });
+  },
+  /** Empties the info panel and drops any file load still on its way to it. */
+  clear: function (me) {
+    // Without this, clicking the preselected file later would fire selectedFileReady and jump past the list
+    if (me.fileInfoLoad?.fileId === me.pendingSelectedFileId) {
+      me.pendingSelectedFileId = null;
+    }
+    me.fileInfoLoad = null;
+    me.canUseFile = false;
+    me.fileinfoArea.innerHTML = '';
   },
   loadFile: async function (me, fileId) {
     var file = (await get(me, 'file/' + fileId + '?fields=any&locale=' + me.lang.locale(), 'Failed to get file data'))[0];

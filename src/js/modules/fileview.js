@@ -711,7 +711,7 @@ export default {
 
     var warndiv = createGdprWarndiv(me);
     me.fileviewArea.innerHTML = '';
-    me.fileinfoArea.innerHTML = '';
+    me.fileinfo.clear(me);
 
     // Only for search results
     if (isSearch) {
