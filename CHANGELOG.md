@@ -78,9 +78,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cover`/`contain`/`originalSize` sizes) are converted to sRGB. A CMYK image without an embedded
   colour profile was delivered as CMYK and showed wrong colours on web pages. Predefined formats,
   including those from `downloadFormats`, are unchanged. Not applied with CDN on.
-- `defaults.disableCropper: true` with a default image size (`defaults.format` such as `-3`, "Use
-  entire image") no longer throws a `TypeError` when the cropper opens or when the file is used.
-  Without a cropper the whole image is delivered at the given size, with no crop coordinates.
+- `defaults.disableCropper: true` no longer throws a `TypeError` when the view opens with a default
+  image size or a predefined format, or when "Use this file" is clicked. Without a cropper the
+  image is cropped from the centre to the delivered size's aspect ratio, so it is not stretched,
+  and `cropCoordinates` in the file object holds that crop. "Use entire image" delivers the file's
+  own size, as it does with a cropper. Typing a width or height without a cropper still throws.
 
 # 2.6.0 2026-08-19
 

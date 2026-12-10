@@ -439,9 +439,12 @@ export default {
       // Set values here if cropper.crop (below) is not executed due to disabled Cropper
       me.widthInput.value = me.lastEntered.w;
       me.heightInput.value = me.lastEntered.h;
+    }
 
-      // Call setDefaultFormat() as there is no cropper
-      disableCropper && setDefaultFormat();
+    if (disableCropper) {
+      usingDefaultsFormat && setDefaultFormat();
+      // No crop or ready event fills the size fields without a cropper, so changeFormat does.
+      me.cropperview.changeFormat(null, me);
     }
 
     if(disableCropper !== true && !isSvgFile){
@@ -727,6 +730,10 @@ export default {
         }
       }
     }
+    if (!me.cropper) {
+      me.widthInput.value = me.lastEntered.w;
+      me.heightInput.value = me.lastEntered.h;
+    }
   },
   clickDone: function(me) {
     var _this = this;
@@ -895,17 +902,20 @@ export default {
         ww = widthInput;
         hh = heightInput;
       }
-      // Without a cropper (defaults.disableCropper) there is no crop box: the whole image is used.
       if (me.cropper) {
         canvasData = me.cropper.getCanvasData();
         cropperData = me.cropper.getData();
-
-        // cropper values inluded in url
-        urlParams += '&x1=' + Math.round(cropperData.x) + '&y1=' + Math.round(cropperData.y) +
-          '&x2=' + Math.round(cropperData.x + cropperData.width) + '&y2=' + Math.round(cropperData.y + cropperData.height) +
-          '&sw=' + canvasData.naturalWidth + '&sh=' + canvasData.naturalHeight;
       }
-      urlParams += '&w=' + ww + '&h=' + hh + '&permalink=true&stretch=1';
+      else {
+        // stretch=1 scales to exactly w x h, so without a cropper crop to that ratio the way Cropper's autoCropArea: 1 does.
+        canvasData = { naturalWidth: me.file.width, naturalHeight: me.file.height };
+        cropperData = this.centredCropBox(me.file.width, me.file.height, ww / hh);
+      }
+
+      // cropper values inluded in url
+      urlParams += '&x1=' + Math.round(cropperData.x) + '&y1=' + Math.round(cropperData.y) +
+        '&x2=' + Math.round(cropperData.x + cropperData.width) + '&y2=' + Math.round(cropperData.y + cropperData.height) +
+        '&sw=' + canvasData.naturalWidth + '&sh=' + canvasData.naturalHeight + '&w=' + ww + '&h=' + hh + '&permalink=true&stretch=1';
     }
     else if ([-100, -101, -102].includes(selectedFormatValue)) { // -100: cover, -101: contain, -102: originalSize
       const fileWidth = me.file.width;
@@ -1105,6 +1115,11 @@ export default {
   },
   resetValidateURL: function(inputElement) {
     inputElement.setCustomValidity('');
+  },
+  centredCropBox: function(fileWidth, fileHeight, ratio) {
+    const width = Math.min(fileWidth, fileHeight * ratio);
+    const height = width / ratio;
+    return { x: (fileWidth - width) / 2, y: (fileHeight - height) / 2, width: width, height: height };
   },
   isKeepRatioFormatSelected: function(selectedFormat) {
     // width or height must also be 0, else not valid
