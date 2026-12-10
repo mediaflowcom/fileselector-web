@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A failing file usage call no longer stops the info panel from showing; the usage tab is empty instead.
 - A file clicked while another was still loading is no longer replaced by the slower one.
 
-# 2.7.0 Unreleased
+# 2.7.0 2026-11-17
 
 ### Added
 - Loop checkbox in the video settings: the embed code loops the video. `loop` is returned in the
