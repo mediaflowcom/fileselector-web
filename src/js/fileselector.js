@@ -209,6 +209,7 @@ export default class FileSelector {
 	}
 
 	folderClick(me, idx) {
+		me.pendingSelectedFileId = null;
 		if(typeof(me.config.events)==='function') {
 		  me.config.events('folderClick', {id:me.folders[idx].id, name:me.folders[idx].name});
 		}
@@ -258,6 +259,7 @@ export default class FileSelector {
 	}
 
 	btnSearchClick(me, txt, includeAiSearch) {
+		me.pendingSelectedFileId = null;
 	    fileview.showSearchResults(me, txt, includeAiSearch);
 	}
 
