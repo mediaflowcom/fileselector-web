@@ -1117,7 +1117,8 @@ export default {
   },
   centredCropBox: function(fileWidth, fileHeight, ratio) {
     const width = Math.min(fileWidth, fileHeight * ratio);
-    const height = width / ratio;
+    // width / ratio can overshoot fileHeight by a float ulp.
+    const height = Math.min(fileHeight, width / ratio);
     return { x: (fileWidth - width) / 2, y: (fileHeight - height) / 2, width: width, height: height };
   },
   isKeepRatioFormatSelected: function(selectedFormat) {
