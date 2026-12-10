@@ -436,12 +436,13 @@ export default {
       me.lastEntered.direction = 'w';
       aspectRatio = me.lastEntered.w / me.lastEntered.h
 
-      // Set values here if cropper.crop (below) is not executed due to disabled Cropper
       me.widthInput.value = me.lastEntered.w;
       me.heightInput.value = me.lastEntered.h;
+    }
 
-      // Call setDefaultFormat() as there is no cropper
-      disableCropper && setDefaultFormat();
+    if (disableCropper) {
+      usingDefaultsFormat && setDefaultFormat();
+      me.cropperview.changeFormat(null, me);
     }
 
     if(disableCropper !== true && !isSvgFile){
@@ -657,9 +658,11 @@ export default {
       if (me.formats[selectedFormatValue].width === -1 && me.formats[selectedFormatValue].height === -1) {
         me.lastEntered.w = me.file.width; // set width to original image width
         me.lastEntered.h = me.file.height; // set height to original image height
-        var canvasData = me.cropper.getCanvasData();
-        me.cropper.setAspectRatio(me.file.width / me.file.height);
-        me.cropper.setCropBoxData({top:0, left:0, width:canvasData.width, height:canvasData.height});
+        if (me.cropper) {
+          var canvasData = me.cropper.getCanvasData();
+          me.cropper.setAspectRatio(me.file.width / me.file.height);
+          me.cropper.setCropBoxData({top:0, left:0, width:canvasData.width, height:canvasData.height});
+        }
       }// "Keep Ratio"?
       else if(this.isKeepRatioFormatSelected(me.formats[selectedFormatValue])) {
         this.handleKeepRatioFormat(me, me.formats[selectedFormatValue]);
@@ -667,7 +670,7 @@ export default {
         me.lastEntered.w = me.formats[selectedFormatValue].width;
         me.lastEntered.h = me.formats[selectedFormatValue].height;
         me.lastEntered.direction = 'w';
-        me.cropper.setAspectRatio(me.formats[selectedFormatValue].width / me.formats[selectedFormatValue].height);
+        me.cropper?.setAspectRatio(me.formats[selectedFormatValue].width / me.formats[selectedFormatValue].height);
       }
 
       me.widthInputRow.style.display = 'none';
@@ -678,9 +681,9 @@ export default {
       me.widthInputRow.style.display = '';
       me.heightInputRow.style.display = '';
       if (selectedFormatValue === -1) { // beskär fritt
-        me.cropper.setAspectRatio(NaN);
+        me.cropper?.setAspectRatio(NaN);
 
-        if (me.config?.defaults?.format === -1) {
+        if (me.config?.defaults?.format === -1 && me.cropper) {
           // (Very) special case when using defaults and format -1 ("Free crop")
           // As "setAspectRatio(NaN)" recalculates the cropper box, we need to do some math to match this.
           const canvasData = me.cropper.getCanvasData();
@@ -713,15 +716,22 @@ export default {
         }
       }
       else if (selectedFormatValue === -2) { // ange eget format
-        me.cropper.setAspectRatio(me.lastEntered.w / me.lastEntered.h);
+        me.cropper?.setAspectRatio(me.lastEntered.w / me.lastEntered.h);
       }
       if (selectedFormatValue === -3) { // hela bilden
         me.lastEntered.w = me.file.width; // set width to original image width
         me.lastEntered.h = me.file.height; // set height to original image height
-        var canvasData = me.cropper.getCanvasData();
-        me.cropper.setAspectRatio(me.file.width / me.file.height);
-        me.cropper.setCropBoxData({ width: canvasData.width, height: canvasData.height });
+        if (me.cropper) {
+          var canvasData = me.cropper.getCanvasData();
+          me.cropper.setAspectRatio(me.file.width / me.file.height);
+          me.cropper.setCropBoxData({ width: canvasData.width, height: canvasData.height });
+        }
       }
+    }
+    // No crop or ready event fills the size fields without a cropper.
+    if (!me.cropper) {
+      me.widthInput.value = me.lastEntered.w;
+      me.heightInput.value = me.lastEntered.h;
     }
   },
   clickDone: function(me) {
@@ -891,10 +901,17 @@ export default {
         ww = widthInput;
         hh = heightInput;
       }
-      canvasData = me.cropper.getCanvasData();
-      cropperData = me.cropper.getData();
+      if (me.cropper) {
+        canvasData = me.cropper.getCanvasData();
+        cropperData = me.cropper.getData();
+      }
+      else {
+        // stretch=1 scales to exactly w x h, so without a cropper crop to that ratio the way Cropper's autoCropArea: 1 does.
+        canvasData = { naturalWidth: me.file.width, naturalHeight: me.file.height };
+        const keepsFileRatio = this.isKeepRatioFormatSelected(me.formats[selectedFormatValue]) || !(ww > 0 && hh > 0);
+        cropperData = this.centredCropBox(me.file.width, me.file.height, keepsFileRatio ? me.file.width / me.file.height : ww / hh);
+      }
 
-      // cropper values inluded in url
       urlParams += '&x1=' + Math.round(cropperData.x) + '&y1=' + Math.round(cropperData.y) +
         '&x2=' + Math.round(cropperData.x + cropperData.width) + '&y2=' + Math.round(cropperData.y + cropperData.height) +
         '&sw=' + canvasData.naturalWidth + '&sh=' + canvasData.naturalHeight + '&w=' + ww + '&h=' + hh + '&permalink=true&stretch=1';
@@ -1097,6 +1114,12 @@ export default {
   },
   resetValidateURL: function(inputElement) {
     inputElement.setCustomValidity('');
+  },
+  centredCropBox: function(fileWidth, fileHeight, ratio) {
+    const width = Math.min(fileWidth, fileHeight * ratio);
+    // width / ratio can overshoot fileHeight by a float ulp.
+    const height = Math.min(fileHeight, width / ratio);
+    return { x: (fileWidth - width) / 2, y: (fileHeight - height) / 2, width: width, height: height };
   },
   isKeepRatioFormatSelected: function(selectedFormat) {
     // width or height must also be 0, else not valid
