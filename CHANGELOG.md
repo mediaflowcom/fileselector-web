@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
+# 2.8.0 Unreleased
+
+### Added
+- `selectedFileReady` event, fired once for the file passed as `selectedFile`: `{ id, status: 'ready', canUse }`
+  when its info panel is shown (`canUse` is `false` when "Use this file" is blocked by permissions, license or
+  CDN), or `{ id, status: 'failed', reason, error }` when it can't be shown (`reason` `FILE_NOT_FOUND` or
+  `FILE_LOAD_FAILED`). Not fired if the user first clicks another file or "Use this file", or the file list changes.
+- `useFile()`: does what "Use this file" does for the file in the info panel, so an integration can go on to the
+  format step. Returns `false` and does nothing until the panel is ready, while the view it opens is shown, or when
+  the file can't be used.
+- Test page: "Preselected file" field.
+
+### Fixed
+- A failing file usage call no longer stops the info panel from showing; the usage tab is empty instead.
+- A file clicked while another was still loading is no longer replaced by the slower one.
+
 # 2.7.0 2026-11-17
 
 ### Added

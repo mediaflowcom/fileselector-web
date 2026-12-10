@@ -12,11 +12,18 @@ import toparea from './modules/toparea';
 import { getCdnMode, isCdnSupported, isDownloadDenied, isVideo, showCdnError, publish } from './services/cdn';
 import { assetFields, withCdn } from './helpers/fileresult';
 import { isSvg } from './helpers/filetype';
+import { FILE_NOT_FOUND, failureReasonOf } from './helpers/failurereason';
 
 import "../css/cropper.min.css";
 import "../css/fileselector.css";
 
 const CDN_MODULE = 'cdn'; // activeModules value that enables the CDN
+
+/** config.selectedFile (an id or { id }, either may be a numeric string) as a number, -1 when there is none. */
+function selectedFileIdOf(selectedFile) {
+	const id = Number(typeof selectedFile === 'object' && selectedFile !== null ? selectedFile.id : selectedFile);
+	return id > 0 ? id : -1;
+}
 
 /**
  * API client for integration-level calls such as users/me, which fail with a token issued for a mapped
@@ -123,6 +130,7 @@ export default class FileSelector {
           me.folders = []; // folderTree
           me.files = [];   // files currently listed
           me.file = {};    // file object for currently selected file
+          me.canUseFile = false; // set once the info panel for me.file is ready
           me.item = item;
           me.config = config;
           await initTranslations(me.config.locale); // init before use!!!
@@ -202,6 +210,7 @@ export default class FileSelector {
 	}
 
 	folderClick(me, idx) {
+		me._cancelSelectedFile();
 		if(typeof(me.config.events)==='function') {
 		  me.config.events('folderClick', {id:me.folders[idx].id, name:me.folders[idx].name});
 		}
@@ -211,6 +220,9 @@ export default class FileSelector {
 	fileClick(me, idx, issearch, fileId) {
 		var id = fileId != null ? fileId : me.files[idx].id;
 		var file = idx >= 0 ? me.files[idx] : { id: id };
+		if (id !== me.pendingSelectedFileId) {
+			me._cancelSelectedFile();
+		}
 		if(typeof(me.config.events) === 'function')
 		  me.config.events('fileClick', {id: file.id, name: file.name, mediaId: file.mediaId, isSearch: issearch, type: file.type ? file.type.type : undefined});
 		me.fileinfo.showInfo(me, id);
@@ -218,6 +230,7 @@ export default class FileSelector {
 	}
 
 	btnSelectClick(me) {
+		me._cancelSelectedFile();
 		if (typeof (me.config.events) === 'function') {
 			me.config.events('fileSelected', { id: me.file.id, name: me.file.name });
 		}
@@ -248,7 +261,46 @@ export default class FileSelector {
 	}
 
 	btnSearchClick(me, txt, includeAiSearch) {
+		me._cancelSelectedFile();
 	    fileview.showSearchResults(me, txt, includeAiSearch);
+	}
+
+	/**
+	 * @public
+	 * Does what "Use this file" does for the file in the info panel. Returns false and does nothing
+	 * until that panel is ready (see the selectedFileReady event), when the file can't be used, or while
+	 * the cropper, SVG edit or video view is open.
+	 */
+	useFile() {
+		const me = this;
+		if (me.canUseFile !== true || me.cropperviewSession || me.movieviewVisible) {
+			return false;
+		}
+		me.fileinfo.btnClick(me, null, null, me.fileinfo);
+		return true;
+	}
+
+	/**
+	 * @private
+	 * Fires selectedFileReady once, for the file passed as config.selectedFile.
+	 */
+	_settleSelectedFile(fileId, result) {
+		const me = this;
+		if (me.pendingSelectedFileId == null || me.pendingSelectedFileId !== fileId) {
+			return;
+		}
+		me._cancelSelectedFile();
+		if (typeof(me.config.events) === 'function') {
+			me.config.events('selectedFileReady', Object.assign({ id: fileId }, result));
+		}
+	}
+
+	/**
+	 * @private
+	 * Drops the pending selectedFileReady: the user did something else first.
+	 */
+	_cancelSelectedFile() {
+		this.pendingSelectedFileId = null;
 	}
 
 	/**
@@ -256,6 +308,8 @@ export default class FileSelector {
 	 */
 	_init() {
 		const me = this;
+		const selectedFileId = selectedFileIdOf(me.config.selectedFile);
+		me.pendingSelectedFileId = selectedFileId > 0 ? selectedFileId : null;
 		fileview.init(me, me.fileClick);
 		foldertree.init(me, me.folderClick);
 
@@ -295,9 +349,7 @@ export default class FileSelector {
 	 * called by foldertree when folders are loaded
 	 */              
 	_setInitialFile(id, folderid, callback) {
-		if(typeof id === 'object') {
-		  id = id.id || -1;
-		}
+		id = selectedFileIdOf(id);
 
 		if(id < 0 && !folderid) {
 			callback();
@@ -306,21 +358,34 @@ export default class FileSelector {
 		const me = this;
 		if(!folderid) {
 			me.api.get('file/' + id + '/folders', function(o) {
-				if(o.length>0) {					
-					    me._revealFolder(o[0].id);
-						me.showFolder(o[0].id,id);
-						
-				}		
-				callback();		
-			}, function(o) {	
-				callback();		
+				if(o.length>0) {
+					me._showInitialFile(o[0].id, id);
+				} else {
+					me._settleSelectedFile(id, { status: 'failed', reason: FILE_NOT_FOUND, error: '' });
+				}
+				callback();
+			}, function(message, info) {
+				me._settleSelectedFile(id, { status: 'failed', reason: failureReasonOf(info), error: String(message) });
+				callback();
 			});
 		}
-		else {			
-			me._revealFolder(folderid);
-			me.showFolder(folderid,id);
+		else {
+			me._showInitialFile(folderid, id);
 			callback();
 		}
+	}
+
+	/**
+	 * @private
+	 */
+	_showInitialFile(folderId, fileId) {
+		const me = this;
+		if (!me.folders.some((folder) => folder.id === folderId)) {
+			me._settleSelectedFile(fileId, { status: 'failed', reason: FILE_NOT_FOUND, error: '' });
+			return;
+		}
+		me._revealFolder(folderId);
+		me.showFolder(folderId, fileId);
 	}
 
 	/**
