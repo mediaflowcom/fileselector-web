@@ -545,7 +545,7 @@ export default class FileSelector {
 				return true;
 			}
 			// The edit view holds the user's filename, alt text and description; the original-file path below would drop them.
-			if(isSvg(me.file) && me.cropperviewVisible) {
+			if(me.cropperviewVisible) {
 				return me.cropperview.clickDone(me);
 			}
 			if((me.file.type.type != 'image' && me.file.type.type != 'video') || me.config.downloadFormat === 'original') {
@@ -597,35 +597,30 @@ export default class FileSelector {
 					me.isDownloading = false;
 				});
 			} else {
-				if(me.cropperviewVisible) {
-					me.cropperview.clickDone(me);
+				if(me.movieviewVisible) {
+					me.movieview.clickDone(me);
 					return true;
 				} else {
-					if(me.movieviewVisible) {
-						me.movieview.clickDone(me);
-						return true;
-					} else {
-						if(me.config.downloadFormat === 'stream') {
-  						  setTimeout(function() { 
-							me.config.success({
-								id:me.file.id, 
-								mediaId:me.file.mediaId, 
-								filename:me.file.filename, 
-								basetype:me.file.type.type, 
-								filetype:me.file.type.extension,
-								folderId: me.selectedFolderId,
-								// Extra metadata:
-								additionalInfo: me.file.additionalInfo,
-								customFields: me.file.customFields,
-								description: me.file.description,
-								instructions: me.file.instructions,
-								keywords: me.file.keywords,
-								...assetFields(me.file)
-							});}, 5);
-						  return true;
-						}
-						return false;
+					if(me.config.downloadFormat === 'stream') {
+  					  setTimeout(function() { 
+						me.config.success({
+							id:me.file.id, 
+							mediaId:me.file.mediaId, 
+							filename:me.file.filename, 
+							basetype:me.file.type.type, 
+							filetype:me.file.type.extension,
+							folderId: me.selectedFolderId,
+							// Extra metadata:
+							additionalInfo: me.file.additionalInfo,
+							customFields: me.file.customFields,
+							description: me.file.description,
+							instructions: me.file.instructions,
+							keywords: me.file.keywords,
+							...assetFields(me.file)
+						});}, 5);
+					  return true;
 					}
+					return false;
 				}
 			}
 		}
