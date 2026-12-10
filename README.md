@@ -156,6 +156,29 @@ Removed: `<script>`, `<foreignObject>`, HTML elements, animation elements (`<set
 
 **Translations:** `CROPPER_SVG_CLEANED` and `CROPPER_SVG_CLEANING_FAILED` should be added to the `fileSelector` dictionary. Until then English fallback texts are used.
 
+## Preselected file
+
+Pass `selectedFile: { id }` (optionally with `selectedFolder`) to open the File Selector with a file shown in the
+info panel. The `selectedFileReady` event tells the integration when that panel is ready:
+
+```js
+events: function (name, data) {
+  if (name !== 'selectedFileReady') return;
+  if (data.status === 'ready' && data.canUse) {
+    fileSelector.useFile(); // straight on to the format step (cropper / video view)
+  }
+  // data.status === 'failed': data.reason is FILE_NOT_FOUND (404, or not in the folder tree) or FILE_LOAD_FAILED, data.error the API error
+}
+```
+
+- Fired once, only for the file passed as `selectedFile`, and not if the user first clicks another file or "Use this
+  file", or the file list changes (another folder, a search, a new sort or preview size).
+- `canUse` is `false` when "Use this file" is disabled: permissions, license, or a file type the CDN can't publish. It is known only once the
+  CDN decision is in, so with `useCdn: true` the event can come a little after the panel is shown.
+- `useFile()` returns `false` and does nothing until the panel is ready, once the file list changes and clears the panel,
+  while the cropper, SVG edit or video view it opens is shown, or when the file can't be used.
+- `fileClick` still fires for the preselected file as soon as it is found, before the panel has loaded.
+
 ## GIF images
 A cropped or resized rendering can't be a GIF, so GIFs are always delivered as the original file, with or without the CDN, to keep their animation. Their cropper hides the format and size rows (`forceAltText` still applies): predefined formats, `downloadFormat: 'fixed'`, `defaults.width`/`height`, `defaults.imageDownloadFileType` and cropping don't apply, and `width`/`height` in the file object are the original's.
 

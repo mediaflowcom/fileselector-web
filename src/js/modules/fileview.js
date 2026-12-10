@@ -1,5 +1,6 @@
 /* Mediaflow File Selector */
 import { hasAiLabel, getAiLabelTooltip, aiLabelIcon } from './../helpers/ailabel';
+import { FILE_LOAD_FAILED } from './../helpers/failurereason';
 
 var fileNameComparer = function (a, b) {
   if (a.filename > b.filename)
@@ -432,6 +433,9 @@ export default {
           _this.showFiles(me, _this, false);
         }
         console.error('Error: Failed to get folder data');
+        if (selectedFile) {
+          me._settleSelectedFile(selectedFile, { status: 'failed', reason: FILE_LOAD_FAILED, error: String(o) });
+        }
       },
       undefined, true
     );
@@ -708,7 +712,7 @@ export default {
 
     var warndiv = createGdprWarndiv(me);
     me.fileviewArea.innerHTML = '';
-    me.fileinfoArea.innerHTML = '';
+    me.fileinfo.clear(me);
 
     // Only for search results
     if (isSearch) {
