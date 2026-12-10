@@ -731,7 +731,9 @@ export default {
       return false;
     }
     
-    if (me.config.forceAltText === true && me.config.setAltText !== false && me.altInput.value.length < 1) {
+    if (me.config.forceAltText === true && me.config.setAltText !== false && me.altInput.value.trim().length < 1) {
+      // Spaces alone pass `required`; clearing them gets the browser's empty-field message.
+      me.altInput.value = '';
       me.altInput.reportValidity();
       return false;
     }

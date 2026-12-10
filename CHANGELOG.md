@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Test page: "Preselected file" field.
 
 ### Fixed
+- With `forceAltText`, alt text that is only spaces no longer counts as filled in. The field is cleared
+  and the browser asks for an alt text, as it does for an empty field.
 - A failing file usage call no longer stops the info panel from showing; the usage tab is empty instead.
 - A file clicked while another was still loading is no longer replaced by the slower one.
 
