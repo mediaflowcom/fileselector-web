@@ -81,4 +81,8 @@ module.exports = {
     filename: '[name].min.js',
     path: path.resolve(__dirname, 'dist'),
   },
+  performance: {
+    // fileselector.css is the unminified twin of fileselector.min.css; a page loads one of them, not both.
+    assetFilter: (assetFilename) => assetFilename !== 'css/fileselector.css',
+  },
 };

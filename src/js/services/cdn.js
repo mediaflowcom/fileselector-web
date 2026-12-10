@@ -9,6 +9,9 @@
  * integration owns the rest of the lifecycle (PUT/PATCH/DELETE) via cdn.resourceId.
  */
 
+import { translateOrFallback } from '../helpers/translatefallback';
+import { isSvg } from '../helpers/filetype';
+
 // Used until the keys exist in the fileSelector dictionary
 const FALLBACK_TEXTS = {
   CDN_INIT_FAILED: 'Could not determine the CDN settings. Please reload the page or contact your administrator.',
@@ -21,16 +24,9 @@ const RETRY_DELAY = 1000; // ms - one automatic retry of POST cdn/resources on 5
 const READY_POLL_INTERVAL = 2000; // ms
 const READY_POLL_TIMEOUT = 15000; // ms
 
-/**
- * Translate a CDN key, falling back to English while the key is missing in the dictionary.
- * (A missing key is returned by the translation service as "[fileSelector.section.key]".)
- */
+/** Translate a CDN key, falling back to English while the key is missing in the dictionary. */
 export function translateCdn(me, key) {
-  const text = me.lang.translate(key);
-  if (typeof text !== 'string' || text.length === 0 || text.startsWith('[')) {
-    return FALLBACK_TEXTS[key] ?? key;
-  }
-  return text;
+  return translateOrFallback(me, key, FALLBACK_TEXTS[key] ?? key);
 }
 
 /**
@@ -66,14 +62,15 @@ export function isDownloadDenied(me) {
 
 /**
  * Show a CDN error: alert, console and a 'cdnError' event. Never delivers anything.
+ * @param {object} file the file the error is about, taken before any request
  * @param {string} key CDN_INIT_FAILED | CDN_CREATE_FAILED | CDN_FILETYPE_NOT_SUPPORTED
  */
-export function showCdnError(me, key, detail) {
+export function showCdnError(me, file, key, detail) {
   console.error('CDN: ' + key, detail ?? '');
   if (typeof me.config.events === 'function') {
     me.config.events('cdnError', {
-      id: me.file?.id,
-      mediaId: me.file?.mediaId,
+      id: file?.id,
+      mediaId: file?.mediaId,
       reason: key,
       error: detail === undefined || detail === null ? '' : (typeof detail === 'string' ? detail : JSON.stringify(detail))
     });
@@ -124,7 +121,7 @@ export async function createResource(me, file) {
   return o;
 }
 
-/** Optional (config.cdnWaitForReady): poll until the resource is 'completed'. */
+/** Poll until the resource is 'completed'. */
 async function waitForReady(me, resource) {
   if (resource.status === 'completed') return resource;
   const until = Date.now() + READY_POLL_TIMEOUT;
@@ -194,9 +191,9 @@ export function buildImageParams(me, sel) {
 }
 
 /** File extension matching the params (jpeg -> jpg); falls back to the source extension. */
-export function fileTypeFor(me, params) {
+export function fileTypeFor(file, params) {
   if (params && params.f) return params.f === 'jpeg' ? 'jpg' : params.f;
-  return me.file?.type?.extension;
+  return file?.type?.extension;
 }
 
 /**
@@ -205,7 +202,8 @@ export function fileTypeFor(me, params) {
  */
 export async function publish(me, file, params) {
   let resource = await createResource(me, file);
-  if (me.config.cdnWaitForReady === true) {
+  // An SVG is read back for cleaning, and its URL serves nothing until the resource is completed.
+  if (me.config.cdnWaitForReady === true || isSvg(file)) {
     resource = await waitForReady(me, resource);
   }
   const cdn = {

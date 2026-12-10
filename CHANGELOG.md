@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 # 2.8.0 Unreleased
 
 ### Added
+- SVG cleaning. Before an SVG is delivered it is read back and everything that can run code is
+  removed (`<script>`, `<foreignObject>`, `on…` attributes, `javascript:` links), as are external
+  `href`s. External `url()` in CSS is not removed. The file object gets `svgContent` (the cleaned SVG) and
+  `svgSanitized`; `url` still serves the original, so integrations must use `svgContent`. A notice
+  in the edit view says when something was removed. New events `svgSanitized` and
+  `svgCleaningFailed`. See README, "SVG cleaning".
+- `npm test` runs unit tests (Node's test runner with jsdom).
 - `selectedFileReady` event, fired once for the file passed as `selectedFile`: `{ id, status: 'ready', canUse }`
   when its info panel is shown (`canUse` is `false` when "Use this file" is blocked by permissions, license or
   CDN), or `{ id, status: 'failed', reason, error }` when it can't be shown (`reason` `FILE_NOT_FOUND` or
