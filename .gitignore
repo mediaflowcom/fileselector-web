@@ -20,3 +20,6 @@ yarn-error.log*
 src/js/presets/*
 !src/js/presets/bareMinimum.js
 !src/js/presets/env.example.js
+
+# Release connection values (see .env.example)
+.env
