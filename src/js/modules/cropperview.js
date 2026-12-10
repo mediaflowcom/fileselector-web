@@ -751,12 +751,12 @@ export default {
       return true;
     }
     if (cdnMode === 'error') {
-      showCdnError(me, 'CDN_INIT_FAILED', me.cdn.error);
+      showCdnError(me, me.file, 'CDN_INIT_FAILED', me.cdn.error);
       return false;
     }
     if (cdnMode === 'on') {
       if (!isCdnSupported(me.file)) {
-        showCdnError(me, 'CDN_FILETYPE_NOT_SUPPORTED', { typeId: me.file.type?.id, extension: me.file.type?.extension });
+        showCdnError(me, me.file, 'CDN_FILETYPE_NOT_SUPPORTED', { typeId: me.file.type?.id, extension: me.file.type?.extension });
         return false;
       }
       // Replaces the 403 check previously done by downloads/{format}
@@ -766,24 +766,24 @@ export default {
       }
     }
 
+    const delivery = _this.takeDelivery(me);
     _this.setDoneButtonWorking(me);
     me.isDownloading = true;
 
     if (cdnMode === 'on') {
-      _this.doCdnDownload(me);
+      _this.doCdnDownload(me, delivery);
       return true;
     }
 
     var format = -1;
-    if (isSvg(me.file) || isGif(me.file)) {
+    if (isSvg(delivery.file) || isGif(delivery.file)) {
       format = 0;
     } else if (me.selectedFormat > 0) {
       format = me.selectedFormat;
     }
-    
-    const file = me.file;
-    me.api.get('file/' + file.id + '/downloads/'+format, function(o){
-      _this.doDownload(me, o, file);
+
+    me.api.get('file/' + delivery.file.id + '/downloads/'+format, function(o){
+      _this.doDownload(me, o, delivery);
     }, 
     function(o) {
       if(o.indexOf('403') >= 0) {
@@ -972,31 +972,52 @@ export default {
     };
   },
 
-  buildSuccessObject: function(me, sel, url, fileType) {
-    const safeCanvasWidth = sel.canvasData?.naturalWidth ?? me.file?.width ?? sel.width ?? null;
-    const safeCanvasHeight = sel.canvasData?.naturalHeight ?? me.file?.height ?? sel.height ?? null;
+  // Everything the delivery needs from the view, read when the user clicks Done: the user can open
+  // another file while the request runs, and that refills me.file, the form and the notice element.
+  takeDelivery: function(me) {
+    const sel = this.getSelection(me);
+    const navigationLink = me.config.useNavigationLink === true ? me.navigationLink.value.trim() : '';
+    return {
+      file: me.file,
+      folderId: me.selectedFolderId,
+      sel: sel,
+      filenameBase: me.filenameInput.value,
+      description: me.fileDescription.value,
+      altText: me.altInput.value,
+      cropFormat: sel.deliversOriginal ? sel.cropFormat : me.formatSelector.options[me.formatSelector.selectedIndex].dataset.id,
+      navigationLink: navigationLink,
+      navigationLinkTarget: navigationLink && me.navigationLinkTarget.checked ? "_blank" : "_self",
+      notice: me.cropperWarning
+    };
+  },
+
+  buildSuccessObject: function(delivery, url, fileType) {
+    const file = delivery.file;
+    const sel = delivery.sel;
+    const safeCanvasWidth = sel.canvasData?.naturalWidth ?? file.width ?? sel.width ?? null;
+    const safeCanvasHeight = sel.canvasData?.naturalHeight ?? file.height ?? sel.height ?? null;
     const cropX = sel.cropperData?.x ?? 0;
     const cropY = sel.cropperData?.y ?? 0;
     const cropW = sel.cropperData?.width ?? 0;
     const cropH = sel.cropperData?.height ?? 0;
     let successObject = {
-      id: me.file.id,
-      mediaId: me.file.mediaId,
-      folderId: me.selectedFolderId,
+      id: file.id,
+      mediaId: file.mediaId,
+      folderId: delivery.folderId,
       url: url,
-      name: me.file.name,
-      filename: me.filenameInput.value + '.' + fileType,
-      basetype: me.file.type.type,
+      name: file.name,
+      filename: delivery.filenameBase + '.' + fileType,
+      basetype: file.type.type,
       filetype: fileType,
       width: sel.width,
       height: sel.height,
-      additionalInfo: me.file.additionalInfo,
-      customFields: me.file.customFields,
-      description: me.fileDescription.value,
-      photographer: me.file.photographer,
-      instructions: me.file.instructions,
-      keywords: me.file.keywords,
-      altText: me.altInput.value,
+      additionalInfo: file.additionalInfo,
+      customFields: file.customFields,
+      description: delivery.description,
+      photographer: file.photographer,
+      instructions: file.instructions,
+      keywords: file.keywords,
+      altText: delivery.altText,
       canvasWidth: safeCanvasWidth,
       canvasHeight: safeCanvasHeight,
       cropCoordinates: {
@@ -1008,28 +1029,28 @@ export default {
       cropWidth: cropW,
       cropHeight: cropH,
       isCropped: isCropped(cropX, cropY, cropW, cropH, safeCanvasWidth, safeCanvasHeight),
-      cropFormat: sel.deliversOriginal ? sel.cropFormat : me.formatSelector.options[me.formatSelector.selectedIndex].dataset.id,
-      ...assetFields(me.file)
+      cropFormat: delivery.cropFormat,
+      ...assetFields(file)
     };
-    if(me.config.useNavigationLink === true && me.navigationLink.value.trim().length > 0) {
-      successObject.navigationLink = me.navigationLink.value.trim();
-      successObject.navigationLinkTarget = me.navigationLinkTarget.checked ? "_blank" : "_self";
+    if(delivery.navigationLink) {
+      successObject.navigationLink = delivery.navigationLink;
+      successObject.navigationLinkTarget = delivery.navigationLinkTarget;
     }
     return successObject;
   },
 
   // CDN flow: no downloads/{format} call. The resource is created with the original filename,
   // the crop/size/format selection is appended to the CDN URL as transform parameters.
-  doCdnDownload: function(me) {
+  doCdnDownload: function(me, delivery) {
     const _this = this;
-    const sel = this.getSelection(me);
+    const sel = delivery.sel;
     const params = sel.deliversOriginal ? {} : buildImageParams(me, sel);
-    const file = me.file;
+    const file = delivery.file;
 
     publish(me, file, params).then(function(result) {
-      const successObject = withCdn(_this.buildSuccessObject(me, sel, result.url, fileTypeFor(me, params)), result.cdn);
+      const successObject = withCdn(_this.buildSuccessObject(delivery, result.url, fileTypeFor(file, params)), result.cdn);
       if (isSvg(file)) {
-        _this.deliverCleanedSvg(me, file, successObject);
+        _this.deliverCleanedSvg(me, delivery, successObject);
         return;
       }
       me.isDownloading = false;
@@ -1038,14 +1059,14 @@ export default {
     }, function(err) {
       me.isDownloading = false;
       _this.resetDoneButton(me);
-      showCdnError(me, 'CDN_CREATE_FAILED', err);
+      showCdnError(me, file, 'CDN_CREATE_FAILED', err);
     });
   },
 
-  // The notice element is taken now: by the time cleaning finishes the user may have opened another file.
-  deliverCleanedSvg: function(me, file, successObject) {
+  deliverCleanedSvg: function(me, delivery, successObject) {
     const _this = this;
-    const notice = me.cropperWarning;
+    const file = delivery.file;
+    const notice = delivery.notice;
     addCleanedSvg(me, file, successObject).then(function(result) {
       me.isDownloading = false;
       if (result.svgSanitized) {
@@ -1061,9 +1082,10 @@ export default {
     });
   },
 
-  doDownload: function (me, o, file) {
+  doDownload: function (me, o, delivery) {
     const _this = this;
-    const sel = this.getSelection(me);
+    const file = delivery.file;
+    const sel = delivery.sel;
     const downloadURL = o[0].downloadURL + sel.legacyUrlParams;
 
     var xhr = new XMLHttpRequest();
@@ -1075,13 +1097,13 @@ export default {
             var o = JSON.parse(xhr.responseText);
             const fileType = o.url.split('.').pop();
             if (isSvg(file)) {
-              _this.deliverCleanedSvg(me, file, _this.buildSuccessObject(me, sel, o.url, fileType));
+              _this.deliverCleanedSvg(me, delivery, _this.buildSuccessObject(delivery, o.url, fileType));
               return;
             }
 
             me.isDownloading = false;
             setTimeout(function () {
-              me.config.success(_this.buildSuccessObject(me, sel, o.url, fileType));
+              me.config.success(_this.buildSuccessObject(delivery, o.url, fileType));
             }, 5);
           } catch (e) {
             me.isDownloading = false;

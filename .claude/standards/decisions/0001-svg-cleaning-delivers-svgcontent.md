@@ -18,6 +18,10 @@ An SVG from Mediaflow can contain scripts, and they run when someone opens the f
 ## Consequences
 - **Enables:** cleaned SVGs for any integration that switches, with no change for those that don't.
 - **Forecloses:** quietly changing what `url` serves for SVGs without telling integrations, because some may already depend on `svgContent` and `url` meaning different things.
+- **Costs:** reading the file back has a price.
+  - Every SVG delivered through the CDN waits until its resource is completed, up to 15 seconds, whatever `cdnWaitForReady` says.
+  - Without the CDN, the download URL is requested a second time, which may be logged as an extra download.
+  - Delivery depends on CORS on the file and CDN hosts.
 - **Revisit when** the backend cleans SVGs. Then `url` is safe, and the File Selector could use a backend flag for the notice instead of reading the file back.
 
 ## References

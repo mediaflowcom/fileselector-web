@@ -197,7 +197,7 @@ export default class FileSelector {
 		} catch (e) {
 			me.cdn.enabled = false;
 			me.cdn.error = e || 'ERR:CDN,INIT';
-			showCdnError(me, 'CDN_INIT_FAILED', e);
+			showCdnError(me, me.file, 'CDN_INIT_FAILED', e);
 		}
 		me.cdn.pending = false;
 	}
@@ -495,7 +495,7 @@ export default class FileSelector {
 						return true;
 					}
 					if (cdnMode === 'error') {
-						showCdnError(me, 'CDN_INIT_FAILED', me.cdn.error);
+						showCdnError(me, me.file, 'CDN_INIT_FAILED', me.cdn.error);
 						return false;
 					}
 					if (cdnMode === 'on') {
@@ -504,10 +504,11 @@ export default class FileSelector {
 				}
 			  	me.isDownloading = true;
 				const file = me.file;
-				me.api.get('file/' + me.file.id + '/downloads/0', function(o) {
+				const folderId = me.selectedFolderId;
+				me.api.get('file/' + file.id + '/downloads/0', function(o) {
 					me.isDownloading = false;
 					var downloadURL = o[0].downloadURL;
-					if (me.config.permanentURL && (me.isValidFileType(me.file))){
+					if (me.config.permanentURL && (me.isValidFileType(file))){
 						downloadURL += '&permalink=true';
 						var xhr = new XMLHttpRequest();
 						xhr.open('GET', downloadURL);
@@ -516,7 +517,7 @@ export default class FileSelector {
 								if(xhr.status === 200 || xhr.status === 201) {
 									try {
 										var o = JSON.parse(xhr.responseText);
-										me._deliver(file, me._buildFileResult(o.url));
+										me._deliver(file, me._buildFileResult(file, folderId, o.url));
 									} catch(e) {
 										alert(me.lang.translate('DOWNLOAD_FAILED'));
 									}
@@ -526,7 +527,7 @@ export default class FileSelector {
 						xhr.send();
 					} else {
 						setTimeout(function() { 
-							me._deliver(file, me._buildFileResult(downloadURL));
+							me._deliver(file, me._buildFileResult(file, folderId, downloadURL));
 						}, 5);
 					}
 				}, function(o) {
@@ -573,29 +574,32 @@ export default class FileSelector {
 	/**
 	 * @private
 	 * File object for non-image files / downloadFormat 'original'.
+	 * @param {object} file the file the user chose, taken before any request
+	 * @param {number} folderId the folder selected when the user chose it
+	 * @param {string} url the delivered URL
 	 */
-	_buildFileResult(url) {
+	_buildFileResult(file, folderId, url) {
 		const me = this;
 		// Same property order as the cropper's file object (and the Asset Migration Service's)
 		return {
-			id: me.file.id,
-			mediaId: me.file.mediaId,
-			folderId: me.selectedFolderId,
+			id: file.id,
+			mediaId: file.mediaId,
+			folderId: folderId,
 			url: url,
-			name: me.file.name,
-			filename: me.file.filename,
-			basetype: me.file.type.type,
-			filetype: me.file.type.extension,
-			width: me.file.width,
-			height: me.file.height,
-			additionalInfo: me.file.additionalInfo,
-			customFields: me.file.customFields,
-			description: me.file.description,
-			photographer: me.file.photographer,
-			instructions: me.file.instructions,
-			keywords: me.file.keywords,
-			altText: me.config.autosetAltText !== false ? me.file.alttext : "",
-			...assetFields(me.file)
+			name: file.name,
+			filename: file.filename,
+			basetype: file.type.type,
+			filetype: file.type.extension,
+			width: file.width,
+			height: file.height,
+			additionalInfo: file.additionalInfo,
+			customFields: file.customFields,
+			description: file.description,
+			photographer: file.photographer,
+			instructions: file.instructions,
+			keywords: file.keywords,
+			altText: me.config.autosetAltText !== false ? file.alttext : "",
+			...assetFields(file)
 		};
 	}
 
@@ -628,7 +632,7 @@ export default class FileSelector {
 	_deliverViaCdn() {
 		const me = this;
 		if (!isCdnSupported(me.file)) {
-			showCdnError(me, 'CDN_FILETYPE_NOT_SUPPORTED', { typeId: me.file.type?.id, extension: me.file.type?.extension });
+			showCdnError(me, me.file, 'CDN_FILETYPE_NOT_SUPPORTED', { typeId: me.file.type?.id, extension: me.file.type?.extension });
 			return false;
 		}
 		if (isDownloadDenied(me)) {
@@ -637,13 +641,14 @@ export default class FileSelector {
 		}
 		me.isDownloading = true;
 		const file = me.file;
+		const folderId = me.selectedFolderId;
 		publish(me, file, {}).then(function(result) {
 			me.isDownloading = false;
-			const fileResult = withCdn(me._buildFileResult(result.url), result.cdn);
+			const fileResult = withCdn(me._buildFileResult(file, folderId, result.url), result.cdn);
 			me._deliver(file, fileResult);
 		}, function(err) {
 			me.isDownloading = false;
-			showCdnError(me, 'CDN_CREATE_FAILED', err);
+			showCdnError(me, file, 'CDN_CREATE_FAILED', err);
 		});
 		return true;
 	}

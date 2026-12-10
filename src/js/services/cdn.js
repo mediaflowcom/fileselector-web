@@ -62,14 +62,15 @@ export function isDownloadDenied(me) {
 
 /**
  * Show a CDN error: alert, console and a 'cdnError' event. Never delivers anything.
+ * @param {object} file the file the error is about, taken before any request
  * @param {string} key CDN_INIT_FAILED | CDN_CREATE_FAILED | CDN_FILETYPE_NOT_SUPPORTED
  */
-export function showCdnError(me, key, detail) {
+export function showCdnError(me, file, key, detail) {
   console.error('CDN: ' + key, detail ?? '');
   if (typeof me.config.events === 'function') {
     me.config.events('cdnError', {
-      id: me.file?.id,
-      mediaId: me.file?.mediaId,
+      id: file?.id,
+      mediaId: file?.mediaId,
       reason: key,
       error: detail === undefined || detail === null ? '' : (typeof detail === 'string' ? detail : JSON.stringify(detail))
     });
@@ -190,9 +191,9 @@ export function buildImageParams(me, sel) {
 }
 
 /** File extension matching the params (jpeg -> jpg); falls back to the source extension. */
-export function fileTypeFor(me, params) {
+export function fileTypeFor(file, params) {
   if (params && params.f) return params.f === 'jpeg' ? 'jpg' : params.f;
-  return me.file?.type?.extension;
+  return file?.type?.extension;
 }
 
 /**
