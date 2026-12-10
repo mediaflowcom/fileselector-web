@@ -436,14 +436,12 @@ export default {
       me.lastEntered.direction = 'w';
       aspectRatio = me.lastEntered.w / me.lastEntered.h
 
-      // Set values here if cropper.crop (below) is not executed due to disabled Cropper
       me.widthInput.value = me.lastEntered.w;
       me.heightInput.value = me.lastEntered.h;
     }
 
     if (disableCropper) {
       usingDefaultsFormat && setDefaultFormat();
-      // No crop or ready event fills the size fields without a cropper, so changeFormat does.
       me.cropperview.changeFormat(null, me);
     }
 
@@ -730,6 +728,7 @@ export default {
         }
       }
     }
+    // No crop or ready event fills the size fields without a cropper.
     if (!me.cropper) {
       me.widthInput.value = me.lastEntered.w;
       me.heightInput.value = me.lastEntered.h;
@@ -909,10 +908,10 @@ export default {
       else {
         // stretch=1 scales to exactly w x h, so without a cropper crop to that ratio the way Cropper's autoCropArea: 1 does.
         canvasData = { naturalWidth: me.file.width, naturalHeight: me.file.height };
-        cropperData = this.centredCropBox(me.file.width, me.file.height, ww / hh);
+        const keepsFileRatio = this.isKeepRatioFormatSelected(me.formats[selectedFormatValue]) || !(ww > 0 && hh > 0);
+        cropperData = this.centredCropBox(me.file.width, me.file.height, keepsFileRatio ? me.file.width / me.file.height : ww / hh);
       }
 
-      // cropper values inluded in url
       urlParams += '&x1=' + Math.round(cropperData.x) + '&y1=' + Math.round(cropperData.y) +
         '&x2=' + Math.round(cropperData.x + cropperData.width) + '&y2=' + Math.round(cropperData.y + cropperData.height) +
         '&sw=' + canvasData.naturalWidth + '&sh=' + canvasData.naturalHeight + '&w=' + ww + '&h=' + hh + '&permalink=true&stretch=1';
