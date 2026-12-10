@@ -1,5 +1,7 @@
 /* Mediaflow File Selector */
 
+import { FILE_LOAD_FAILED } from './../helpers/failurereason';
+
 export default {
   init: function(me, clickCallback) {
     this.clickCallback = clickCallback;
@@ -10,7 +12,7 @@ export default {
       _this.initTree(me);
     }, function(message){
       console.error('Error: Failed to get foldertree data');
-      me._settleSelectedFile(me.pendingSelectedFileId, { status: 'failed', reason: 'FILE_LOAD_FAILED', error: String(message) });
+      me._settleSelectedFile(me.pendingSelectedFileId, { status: 'failed', reason: FILE_LOAD_FAILED, error: String(message) });
     })
   },
   initTree: function(me) {

@@ -1,5 +1,6 @@
 /* Mediaflow File Selector */
 import { hasAiLabel, getAiLabelTooltip, aiLabelIcon } from './../helpers/ailabel';
+import { FILE_LOAD_FAILED } from './../helpers/failurereason';
 
 var fileNameComparer = function (a, b) {
   if (a.filename > b.filename)
@@ -433,7 +434,7 @@ export default {
         }
         console.error('Error: Failed to get folder data');
         if (selectedFile) {
-          me._settleSelectedFile(selectedFile, { status: 'failed', reason: 'FILE_LOAD_FAILED', error: String(o) });
+          me._settleSelectedFile(selectedFile, { status: 'failed', reason: FILE_LOAD_FAILED, error: String(o) });
         }
       },
       undefined, true

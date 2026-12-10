@@ -10,9 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `selectedFileReady` event, fired once for the file passed as `selectedFile`: `{ id, status: 'ready', canUse }`
   when its info panel is shown (`canUse` is `false` when "Use this file" is blocked by permissions, license or
   CDN), or `{ id, status: 'failed', reason, error }` when it can't be shown (`reason` `FILE_NOT_FOUND` or
-  `FILE_LOAD_FAILED`). Not fired if the user clicks another file or the file list changes first.
+  `FILE_LOAD_FAILED`). Not fired if the user first clicks another file or "Use this file", or the file list changes.
 - `useFile()`: does what "Use this file" does for the file in the info panel, so an integration can go on to the
-  format step. Returns `false` and does nothing until the panel is ready or when the file can't be used.
+  format step. Returns `false` and does nothing until the panel is ready, while the view it opens is shown, or when
+  the file can't be used.
 - Test page: "Preselected file" field.
 
 ### Fixed

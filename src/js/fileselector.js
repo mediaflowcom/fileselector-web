@@ -12,6 +12,7 @@ import toparea from './modules/toparea';
 import { getCdnMode, isCdnSupported, isDownloadDenied, isVideo, showCdnError, publish } from './services/cdn';
 import { assetFields, withCdn } from './helpers/fileresult';
 import { isSvg } from './helpers/filetype';
+import { FILE_NOT_FOUND, failureReasonOf } from './helpers/failurereason';
 
 import "../css/cropper.min.css";
 import "../css/fileselector.css";
@@ -209,7 +210,7 @@ export default class FileSelector {
 	}
 
 	folderClick(me, idx) {
-		me.pendingSelectedFileId = null;
+		me._cancelSelectedFile();
 		if(typeof(me.config.events)==='function') {
 		  me.config.events('folderClick', {id:me.folders[idx].id, name:me.folders[idx].name});
 		}
@@ -220,7 +221,7 @@ export default class FileSelector {
 		var id = fileId != null ? fileId : me.files[idx].id;
 		var file = idx >= 0 ? me.files[idx] : { id: id };
 		if (id !== me.pendingSelectedFileId) {
-			me.pendingSelectedFileId = null;
+			me._cancelSelectedFile();
 		}
 		if(typeof(me.config.events) === 'function')
 		  me.config.events('fileClick', {id: file.id, name: file.name, mediaId: file.mediaId, isSearch: issearch, type: file.type ? file.type.type : undefined});
@@ -229,6 +230,7 @@ export default class FileSelector {
 	}
 
 	btnSelectClick(me) {
+		me._cancelSelectedFile();
 		if (typeof (me.config.events) === 'function') {
 			me.config.events('fileSelected', { id: me.file.id, name: me.file.name });
 		}
@@ -259,18 +261,19 @@ export default class FileSelector {
 	}
 
 	btnSearchClick(me, txt, includeAiSearch) {
-		me.pendingSelectedFileId = null;
+		me._cancelSelectedFile();
 	    fileview.showSearchResults(me, txt, includeAiSearch);
 	}
 
 	/**
 	 * @public
 	 * Does what "Use this file" does for the file in the info panel. Returns false and does nothing
-	 * until that panel is ready (see the selectedFileReady event) or when the file can't be used.
+	 * until that panel is ready (see the selectedFileReady event), when the file can't be used, or while
+	 * the cropper, SVG edit or video view is open.
 	 */
 	useFile() {
 		const me = this;
-		if (me.canUseFile !== true) {
+		if (me.canUseFile !== true || me.cropperviewVisible || me.movieviewVisible) {
 			return false;
 		}
 		me.fileinfo.btnClick(me, null, null, me.fileinfo);
@@ -286,10 +289,18 @@ export default class FileSelector {
 		if (me.pendingSelectedFileId == null || me.pendingSelectedFileId !== fileId) {
 			return;
 		}
-		me.pendingSelectedFileId = null;
+		me._cancelSelectedFile();
 		if (typeof(me.config.events) === 'function') {
 			me.config.events('selectedFileReady', Object.assign({ id: fileId }, result));
 		}
+	}
+
+	/**
+	 * @private
+	 * Drops the pending selectedFileReady: the user did something else first.
+	 */
+	_cancelSelectedFile() {
+		this.pendingSelectedFileId = null;
 	}
 
 	/**
@@ -350,11 +361,11 @@ export default class FileSelector {
 				if(o.length>0) {
 					me._showInitialFile(o[0].id, id);
 				} else {
-					me._settleSelectedFile(id, { status: 'failed', reason: 'FILE_NOT_FOUND', error: '' });
+					me._settleSelectedFile(id, { status: 'failed', reason: FILE_NOT_FOUND, error: '' });
 				}
 				callback();
 			}, function(message, info) {
-				me._settleSelectedFile(id, { status: 'failed', reason: info?.status === 404 ? 'FILE_NOT_FOUND' : 'FILE_LOAD_FAILED', error: String(message) });
+				me._settleSelectedFile(id, { status: 'failed', reason: failureReasonOf(info), error: String(message) });
 				callback();
 			});
 		}
@@ -370,7 +381,7 @@ export default class FileSelector {
 	_showInitialFile(folderId, fileId) {
 		const me = this;
 		if (!me.folders.some((folder) => folder.id === folderId)) {
-			me._settleSelectedFile(fileId, { status: 'failed', reason: 'FILE_NOT_FOUND', error: '' });
+			me._settleSelectedFile(fileId, { status: 'failed', reason: FILE_NOT_FOUND, error: '' });
 			return;
 		}
 		me._revealFolder(folderId);
