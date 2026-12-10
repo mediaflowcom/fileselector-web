@@ -482,9 +482,10 @@ export default {
           }
         }
       });
+      me.cropperviewVisible = true;
     }
-    me.cropperviewVisible = true;
     if(isSvgFile){
+      me.cropperviewVisible = true;
       if(typeof(me.config.events)==='function') {
         me.config.events('cropperViewReady', me);
       }

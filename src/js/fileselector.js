@@ -273,7 +273,7 @@ export default class FileSelector {
 	 */
 	useFile() {
 		const me = this;
-		if (me.canUseFile !== true || me.cropperviewVisible || me.movieviewVisible) {
+		if (me.canUseFile !== true || me.cropperviewSession || me.movieviewVisible) {
 			return false;
 		}
 		me.fileinfo.btnClick(me, null, null, me.fileinfo);
