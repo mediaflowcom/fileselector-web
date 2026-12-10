@@ -19,6 +19,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - A failing file usage call no longer stops the info panel from showing; the usage tab is empty instead.
 - A file clicked while another was still loading is no longer replaced by the slower one.
+- With `defaults.disableCropper`, `clickDone()` now does what the format view's "Use this file" does while that view
+  is open, instead of returning `false`.
 
 # 2.7.0 2026-11-17
 
