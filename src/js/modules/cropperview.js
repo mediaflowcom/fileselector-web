@@ -735,6 +735,7 @@ export default {
   },
   clickDone: function(me) {
     var _this = this;
+    const viewSession = me.cropperviewSession;
 
     if(me.isDownloading){
       return false;
@@ -750,7 +751,6 @@ export default {
     // for SVGs, which went through the CDN with 'stream' before they had an edit view.
     const cdnMode = me.config.downloadFormat === 'stream' && !isSvg(me.file) ? 'off' : getCdnMode(me);
     if (cdnMode === 'pending') {
-      const viewSession = me.cropperviewSession;
       me.cdnReady.then(function() {
         if (me.cropperviewSession === viewSession) {
           _this.clickDone(me);
@@ -774,11 +774,12 @@ export default {
       }
     }
 
+    const sel = _this.getSelection(me);
     _this.setDoneButtonWorking(me);
     me.isDownloading = true;
 
     if (cdnMode === 'on') {
-      _this.doCdnDownload(me);
+      _this.doCdnDownload(me, sel, viewSession);
       return true;
     }
 
@@ -789,18 +790,30 @@ export default {
       format = me.selectedFormat;
     }
     
-    me.api.get('file/' + me.file.id + '/downloads/'+format, function(o){
-      _this.doDownload(me, o);
-    }, 
-    function(o) {
+    me.api.get('file/' + me.file.id + '/downloads/'+format, _this.whileViewOpen(me, viewSession, function(o){
+      _this.doDownload(me, o, sel, viewSession);
+    }),
+    _this.whileViewOpen(me, viewSession, function(o) {
       if(o.indexOf('403') >= 0) {
         alert(me.lang.translate('CROPPER_PERMISSION_DENIED'));
       } else {
         alert(me.lang.translate('CROPPER_DOWNLOAD_FAILED'));
       }
       me.isDownloading = false;
-    });
+      _this.resetDoneButton(me);
+    }));
     return true;
+  },
+
+  // A response for a view the user has left must not deliver, alert or change the next view's done button.
+  whileViewOpen: function(me, viewSession, callback) {
+    return function() {
+      if (me.cropperviewSession !== viewSession) {
+        me.isDownloading = false;
+        return;
+      }
+      return callback.apply(this, arguments);
+    };
   },
 
   getDoneButton: function(me) {
@@ -1034,26 +1047,24 @@ export default {
 
   // CDN flow: no downloads/{format} call. The resource is created with the original filename,
   // the crop/size/format selection is appended to the CDN URL as transform parameters.
-  doCdnDownload: function(me) {
+  doCdnDownload: function(me, sel, viewSession) {
     const _this = this;
-    const sel = this.getSelection(me);
     const params = sel.deliversOriginal ? {} : buildImageParams(me, sel);
 
-    publish(me, me.file, params).then(function(result) {
+    publish(me, me.file, params).then(this.whileViewOpen(me, viewSession, function(result) {
       me.isDownloading = false;
       const successObject = withCdn(_this.buildSuccessObject(me, sel, result.url, fileTypeFor(me, params)), result.cdn);
       _this.showDoneButtonDone(me);
       me.config.success(successObject);
-    }, function(err) {
+    }), this.whileViewOpen(me, viewSession, function(err) {
       me.isDownloading = false;
       _this.resetDoneButton(me);
       showCdnError(me, 'CDN_CREATE_FAILED', err);
-    });
+    }));
   },
 
-  doDownload: function (me, o) {
+  doDownload: function (me, o, sel, viewSession) {
     const _this = this;
-    const sel = this.getSelection(me);
     const downloadURL = o[0].downloadURL + sel.legacyUrlParams;
     const failDownload = function (message) {
       me.isDownloading = false;
@@ -1063,7 +1074,7 @@ export default {
 
     var xhr = new XMLHttpRequest();
     xhr.open('GET', downloadURL);
-    xhr.onload = function () {
+    xhr.onload = this.whileViewOpen(me, viewSession, function () {
       if (xhr.readyState === 4) {
         if (xhr.status === 200 || xhr.status === 201) {
           try {
@@ -1082,10 +1093,10 @@ export default {
           failDownload('ERR: doDownload, status: ' + xhr.status);
         }
       }
-    };
-    xhr.onerror = function () {
+    });
+    xhr.onerror = this.whileViewOpen(me, viewSession, function () {
       failDownload(me.lang.translate('CROPPER_DOWNLOAD_FAILED'));
-    };
+    });
     xhr.send(null);
 
   },
