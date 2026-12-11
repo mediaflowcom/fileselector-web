@@ -24,8 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   whose edit view isn't open; with `downloadFormat` `'original'` or `'stream'` it is delivered without that view
   and the answer is `'started'`). For integrations that confirm from their own button instead of reading
   `cropperviewVisible`, `movieviewVisible` and `cropperview.clickDone()`.
-- `isDownloadInProgress()`: `true` from when a download starts until it is delivered, fails, or is dropped
-  because the user went back. Replaces reading `isDownloading`.
+- `isDownloadInProgress()`: `true` from when `confirm()` answers `'started'` (also while it waits for the CDN check)
+  until the file is delivered, the download fails, or it is dropped because the user went back. Replaces reading
+  `isDownloading`.
 
 ### Changed
 - GIF images are delivered as the original file, so animated GIFs keep their animation (they used
@@ -57,7 +58,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When getting a video's embed code fails, the download-failed message is shown and the done button, `clickDone()`
   and `confirm()` can be used again. They used to stay blocked, and a non-OK answer from the embed service could
   be delivered as a video without embed code.
-- A press in the 5 ms between getting the download URL and the `success` callback no longer starts a second download.
+- A press in the 5 ms between getting the download URL and the `success` callback no longer starts a second download,
+  and neither does a second `clickDone()` with `downloadFormat: 'stream'` before the first `success`.
 - With `permanentURL`, a second `clickDone()` while the permanent URL is still being fetched no longer starts a
   second download and a second `success`. When fetching the permanent URL fails, the download-failed message
   is shown (nothing happened before).

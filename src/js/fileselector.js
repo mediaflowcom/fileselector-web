@@ -559,7 +559,11 @@ export default class FileSelector {
 				if (!isVideo(me.file)) {
 					const cdnMode = getCdnMode(me);
 					if (cdnMode === 'pending') {
-						me.cdnReady.then(function() { me.confirm(); });
+						me.isDownloading = true;
+						me.cdnReady.then(function() {
+							me.isDownloading = false;
+							me.confirm();
+						});
 						return STARTED;
 					}
 					if (cdnMode === 'error') {
@@ -615,7 +619,11 @@ export default class FileSelector {
 					return me.movieview.confirm(me);
 				} else {
 					if(me.config.downloadFormat === 'stream') {
-  					  setTimeout(function() { 
+					  if(me.isDownloading)
+						return BUSY;
+					  me.isDownloading = true;
+  					  setTimeout(function() {
+						me.isDownloading = false;
 						me.config.success({
 							id:me.file.id, 
 							mediaId:me.file.mediaId, 
@@ -650,7 +658,8 @@ export default class FileSelector {
 
 	/**
 	 * @public
-	 * True from when a download starts until it is delivered, fails, or is dropped because the user went back.
+	 * True from when confirm() answers 'started' (also while it waits for the CDN check) until the file is delivered,
+	 * the download fails, or it is dropped because the user went back.
 	 * Not isDownloading(): integrations read the isDownloading field, which would hide a method of that name.
 	 */
 	isDownloadInProgress() {

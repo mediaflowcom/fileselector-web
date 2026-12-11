@@ -757,7 +757,9 @@ export default {
     // for SVGs, which went through the CDN with 'stream' before they had an edit view.
     const cdnMode = me.config.downloadFormat === 'stream' && !isSvg(me.file) ? 'off' : getCdnMode(me);
     if (cdnMode === 'pending') {
+      me.isDownloading = true;
       me.cdnReady.then(function() {
+        me.isDownloading = false;
         if (me.cropperviewSession === viewSession) {
           _this.confirm(me);
         }
