@@ -19,6 +19,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   format step. Returns `false` and does nothing until the panel is ready, while the view it opens is shown, or when
   the file can't be used.
 - Test page: "Preselected file" field.
+- `confirm()`: does what the done button does, and returns what happened: `'started'`, `'refused'` (the view
+  shows the user why), `'busy'` (a download is already running) or `'nothing'` (no file, or an image or video
+  whose edit view isn't open). For integrations that confirm from their own button instead of reading
+  `cropperviewVisible`, `movieviewVisible` and `cropperview.clickDone()`.
+- `isDownloadInProgress()`: `true` from when a download starts until it is delivered, fails, or is dropped
+  because the user went back. Replaces reading `isDownloading`.
 
 ### Changed
 - GIF images are delivered as the original file, so animated GIFs keep their animation (they used
@@ -44,6 +50,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `true` when delivery starts or waits for the CDN, `false` when the view refuses. It used to return
   `true` even when the view refused, and `false` when an `'original'` image was delivered without
   the CDN.
+- `clickDone()` now returns `true` when a non-image file, or an image with `downloadFormat: 'original'` and no
+  edit view open, starts downloading without the CDN (it returned `false`), and `false` when the video view is
+  already fetching the embed code (it returned `true`).
+- With `permanentURL`, a second `clickDone()` while the permanent URL is still being fetched no longer starts a
+  second download and a second `success`.
 - A file clicked while another was still loading is no longer replaced by the slower one.
 - Going back from the cropper now shuts the cropper down. Before, a cropper from an earlier image
   could show an enlargement warning or change the size fields in the next file's view when the

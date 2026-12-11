@@ -1,5 +1,6 @@
 /* Mediaflow File Selector */
 import { assetFields } from '../helpers/fileresult';
+import { STARTED, BUSY } from '../helpers/confirmoutcome';
 export default {
   me:{},
   init: function(me, backClickCallback, embedMethod, startTime, autoPlay, loop) {
@@ -403,10 +404,13 @@ export default {
     iframewrapper.appendChild(iframe);
   },
   clickDone: function(me) {
+    return this.confirm(me) === STARTED;
+  },
+  confirm: function(me) {
     var _this = this;
     
     if(me.isDownloading){
-      return;
+      return BUSY;
     }
     
     if(me.config.showDoneButton !== false) {
@@ -511,7 +515,7 @@ export default {
         }
 
         xhr.send(null);
-        return;
+        return STARTED;
       } 
 
       var apiUrl = 'https://m.mediaflow.com/embed';
@@ -571,6 +575,7 @@ export default {
       }).catch((error) => {
         console.error('Error:', error);
       });
+      return STARTED;
   },
   mapIframeOptions: function(iframeOptions, options) {
     iframeOptions += `&autoPlay=${options.autoPlay ? 'true' : 'false'}`;

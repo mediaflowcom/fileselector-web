@@ -4,6 +4,7 @@ import Cropper from 'cropperjs';
 import { getCdnMode, isCdnSupported, isDownloadDenied, showCdnError, buildImageParams, fileTypeFor, publish } from '../services/cdn';
 import { assetFields, withCdn, isCropped } from '../helpers/fileresult';
 import { isGif, isSvg } from '../helpers/filetype';
+import { STARTED, REFUSED, BUSY } from '../helpers/confirmoutcome';
 
 export default {
   me:{},
@@ -734,18 +735,21 @@ export default {
     }
   },
   clickDone: function(me) {
+    return this.confirm(me) === STARTED;
+  },
+  confirm: function(me) {
     var _this = this;
     const viewSession = me.cropperviewSession;
 
     if(me.isDownloading){
-      return false;
+      return BUSY;
     }
     
     if (me.config.forceAltText === true && me.config.setAltText !== false && me.altInput.value.trim().length < 1) {
       // Spaces alone pass `required`; clearing them gets the browser's empty-field message.
       me.altInput.value = '';
       me.altInput.reportValidity();
-      return false;
+      return REFUSED;
     }
 
     // CDN: decide before touching the UI. With CDN on, a temporary URL is never delivered.
@@ -755,24 +759,24 @@ export default {
     if (cdnMode === 'pending') {
       me.cdnReady.then(function() {
         if (me.cropperviewSession === viewSession) {
-          _this.clickDone(me);
+          _this.confirm(me);
         }
       });
-      return true;
+      return STARTED;
     }
     if (cdnMode === 'error') {
       showCdnError(me, 'CDN_INIT_FAILED', me.cdn.error);
-      return false;
+      return REFUSED;
     }
     if (cdnMode === 'on') {
       if (!isCdnSupported(me.file)) {
         showCdnError(me, 'CDN_FILETYPE_NOT_SUPPORTED', { typeId: me.file.type?.id, extension: me.file.type?.extension });
-        return false;
+        return REFUSED;
       }
       // Replaces the 403 check previously done by downloads/{format}
       if (isDownloadDenied(me)) {
         alert(me.lang.translate('CROPPER_PERMISSION_DENIED'));
-        return false;
+        return REFUSED;
       }
     }
 
@@ -782,7 +786,7 @@ export default {
 
     if (cdnMode === 'on') {
       _this.doCdnDownload(me, sel, viewSession);
-      return true;
+      return STARTED;
     }
 
     var format = -1;
@@ -804,7 +808,7 @@ export default {
       me.isDownloading = false;
       _this.resetDoneButton(me);
     }));
-    return true;
+    return STARTED;
   },
 
   // A response for a view the user has left must not deliver, alert or change the next view's done button.

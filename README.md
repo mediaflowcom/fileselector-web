@@ -161,6 +161,26 @@ events: function (name, data) {
   while the cropper, SVG edit or video view it opens is shown, or when the file can't be used.
 - `fileClick` still fires for the preselected file as soon as it is found, before the panel has loaded.
 
+## Confirming from the integration
+
+An integration that hides the done button (`showDoneButton: false`) and confirms from its own button calls
+`confirm()`. It does what the done button does and returns what happened:
+
+```js
+okButton.onclick = function () {
+  if (fileSelector.isDownloadInProgress()) return; // the first press is still being delivered
+  const outcome = fileSelector.confirm();
+  // 'started' – the download started; success follows, or the view reports why it failed
+  // 'refused' – the view refused (missing alt text, no download right, CDN error) and shows the user why
+  // 'busy'    – a download is already running; nothing new happens
+  // 'nothing' – no file, or an image or video whose edit view isn't open
+};
+```
+
+- `isDownloadInProgress()` is `true` from when a download starts until it is delivered, fails, or is dropped
+  because the user went back.
+- `clickDone()` does the same as `confirm()` and returns `true` for `'started'`, `false` otherwise.
+
 ## GIF images
 A cropped or resized rendering can't be a GIF, so GIFs are always delivered as the original file, with or without the CDN, to keep their animation. Their cropper hides the format and size rows (`forceAltText` still applies): predefined formats, `downloadFormat: 'fixed'`, `defaults.width`/`height`, `defaults.imageDownloadFileType` and cropping don't apply, and `width`/`height` in the file object are the original's.
 
