@@ -34,6 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `cropperview.changeFormat` does nothing for an SVG.
 
 ### Fixed
+- With `forceAltText`, alt text that is only spaces no longer counts as filled in. The field is cleared
+  and the browser asks for an alt text, as it does for an empty field.
 - A failing file usage call no longer stops the info panel from showing; the usage tab is empty instead.
 - `clickDone()` called while an image's edit view is open now goes through that view with
   `downloadFormat: 'original'` too, so `forceAltText` applies and the user's file name, alt text and
