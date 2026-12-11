@@ -35,6 +35,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - A failing file usage call no longer stops the info panel from showing; the usage tab is empty instead.
+- `clickDone()` called while an image's edit view is open now goes through that view with
+  `downloadFormat: 'original'` too, so `forceAltText` applies and the user's file name, alt text and
+  description are delivered (it used to deliver the file's own metadata from Mediaflow). For an image
+  with its edit view open, `clickDone()` now returns the edit view's answer, as it already did for SVGs:
+  `true` when delivery starts or waits for the CDN, `false` when the view refuses. It used to return
+  `true` even when the view refused, and `false` when an `'original'` image was delivered without
+  the CDN.
 - A file clicked while another was still loading is no longer replaced by the slower one.
 - Going back from the cropper now shuts the cropper down. Before, a cropper from an earlier image
   could show an enlargement warning or change the size fields in the next file's view when the
