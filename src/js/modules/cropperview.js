@@ -826,7 +826,7 @@ export default {
     }
   },
 
-  // Make the done button usable again (after a CDN error) so the user can retry
+  // Make the done button usable again (after a failed download) so the user can retry
   resetDoneButton: function(me) {
     const btn = this.getDoneButton(me);
     if(!btn) {
@@ -1055,6 +1055,11 @@ export default {
     const _this = this;
     const sel = this.getSelection(me);
     const downloadURL = o[0].downloadURL + sel.legacyUrlParams;
+    const failDownload = function (message) {
+      me.isDownloading = false;
+      _this.resetDoneButton(me);
+      alert(message);
+    };
 
     var xhr = new XMLHttpRequest();
     xhr.open('GET', downloadURL);
@@ -1069,17 +1074,17 @@ export default {
             setTimeout(function () {
               me.config.success(_this.buildSuccessObject(me, sel, o.url, fileType));
             }, 5);
+            _this.showDoneButtonDone(me);
           } catch (e) {
-            me.isDownloading = false;
-            alert('ERR:doDownload, JSON');
+            failDownload('ERR:doDownload, JSON');
           }
         } else {
-          me.isDownloading = false;
-          alert('ERR: doDownload, status: ' + xhr.status);
+          failDownload('ERR: doDownload, status: ' + xhr.status);
         }
-
-        _this.showDoneButtonDone(me);
       }
+    };
+    xhr.onerror = function () {
+      failDownload(me.lang.translate('CROPPER_DOWNLOAD_FAILED'));
     };
     xhr.send(null);
 

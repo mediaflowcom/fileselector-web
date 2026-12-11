@@ -54,6 +54,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   while an image's edit view is open now goes through that view, as its "Use this file" does. It
   used to return `false` and deliver nothing, or with `downloadFormat: 'stream'` deliver the id-only
   stream object instead of the image.
+- A network error while the edit view downloads the file no longer blocks every later "Use this file" and
+  `clickDone()`; the download-failed message is shown and the button can be used again. A failed download no
+  longer shows the button as done.
 
 # 2.7.0 2026-11-17
 
