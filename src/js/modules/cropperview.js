@@ -852,7 +852,7 @@ export default {
       return;
     }
     btn.disabled = false;
-    btn.classList.remove('working', 'mf-btn-loading');
+    btn.classList.remove('working', 'working-done', 'mf-btn-loading');
     btn.innerText = me.lang.translate('USE_THIS_FILE');
   },
 
@@ -1071,12 +1071,16 @@ export default {
 
   doDownload: function (me, o, sel, viewSession) {
     const _this = this;
-    const downloadURL = o[0].downloadURL + sel.legacyUrlParams;
     const failDownload = function (message) {
       me.isDownloading = false;
       _this.resetDoneButton(me);
       alert(message);
     };
+    if (!Array.isArray(o) || !o[0]) {
+      failDownload(me.lang.translate('CROPPER_DOWNLOAD_FAILED'));
+      return;
+    }
+    const downloadURL = o[0].downloadURL + sel.legacyUrlParams;
 
     var xhr = new XMLHttpRequest();
     xhr.open('GET', downloadURL);
@@ -1087,8 +1091,8 @@ export default {
             var o = JSON.parse(xhr.responseText);
             const fileType = o.url.split('.').pop();
 
-            me.isDownloading = false;
             setTimeout(function () {
+              me.isDownloading = false;
               me.config.success(_this.buildSuccessObject(me, sel, o.url, fileType));
             }, 5);
             _this.showDoneButtonDone(me);

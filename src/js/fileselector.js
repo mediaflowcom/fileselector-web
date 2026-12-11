@@ -538,7 +538,8 @@ export default class FileSelector {
 	/**
 	 * @public
 	 * Does what the done button does. Returns 'started', 'refused' (the view shows the user why), 'busy' (a download
-	 * is already running) or 'nothing' (no file, or an image or video whose edit view isn't open).
+	 * is already running) or 'nothing' (no file, or an image or video whose edit view isn't open and that
+	 * downloadFormat 'original' or 'stream' doesn't deliver without it).
 	 */
 	confirm() {
 		const me = this;
@@ -569,16 +570,22 @@ export default class FileSelector {
 						return me._deliverViaCdn();
 					}
 				}
+				const failDownload = function() {
+					me.isDownloading = false;
+					alert(me.lang.translate('DOWNLOAD_FAILED'));
+				};
 			  	me.isDownloading = true;
 				me.api.get('file/' + me.file.id + '/downloads/0', function(o) {
+					if (!Array.isArray(o) || !o[0]) {
+						failDownload();
+						return;
+					}
 					var downloadURL = o[0].downloadURL;
 					if (me.config.permanentURL && (me.isValidFileType(me.file))){
 						downloadURL += '&permalink=true';
 						var xhr = new XMLHttpRequest();
 						xhr.open('GET', downloadURL);
-						xhr.onerror = function() {
-							me.isDownloading = false;
-						}
+						xhr.onerror = failDownload;
 						xhr.onload = function() {
 							me.isDownloading = false;
 							if (xhr.readyState === 4) {
@@ -589,20 +596,19 @@ export default class FileSelector {
 									} catch(e) {
 										alert(me.lang.translate('DOWNLOAD_FAILED'));
 									}
+								} else {
+									alert(me.lang.translate('DOWNLOAD_FAILED'));
 								}
 							}
 						}
 						xhr.send();
 					} else {
-						me.isDownloading = false;
-						setTimeout(function() { 
+						setTimeout(function() {
+							me.isDownloading = false;
 							me.config.success(me._buildFileResult(downloadURL));
 						}, 5);
 					}
-				}, function(o) {
-					alert(me.lang.translate('DOWNLOAD_FAILED'));
-					me.isDownloading = false;
-				});
+				}, failDownload);
 				return STARTED;
 			} else {
 				if(me.movieviewVisible) {
@@ -645,6 +651,7 @@ export default class FileSelector {
 	/**
 	 * @public
 	 * True from when a download starts until it is delivered, fails, or is dropped because the user went back.
+	 * Not isDownloading(): integrations read the isDownloading field, which would hide a method of that name.
 	 */
 	isDownloadInProgress() {
 		return this.isDownloading === true;

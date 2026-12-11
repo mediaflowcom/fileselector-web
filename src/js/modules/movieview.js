@@ -476,6 +476,14 @@ export default {
       }
     }
 
+    // The listener must go too: a retry adds its own, and the next videoEmbedReady would deliver twice.
+    function failEmbed() {
+      me.isDownloading = false;
+      me.movieArea.removeEventListener('videoEmbedReady', videoEmbedReady);
+      me.cropperview.resetDoneButton(me);
+      alert(me.lang.translate('DOWNLOAD_FAILED'));
+    }
+
     var sEmebedCode = '';
       if(me.embedMethod === 'javascript' && me.config.videoBackgroundMode) {
         var apiURL = 'https://m.mediaflow.com/json/'+me.file.mediaId;
@@ -484,20 +492,23 @@ export default {
         }
         var xhr = new XMLHttpRequest();
         xhr.open('GET', apiURL);
+        xhr.onerror = failEmbed;
         xhr.onload = function () {
           if (xhr.readyState === 4) {
             if (xhr.status === 200) {
               try {
                 var o = JSON.parse(xhr.responseText);
-                if (o) {
-                  var videoSrc = o.mp4s.filter(x => x.size == 1920)[0];//get 1080p
-                  videoSrc = videoSrc ? videoSrc : o.mp4s.filter(x => x.size == 1280)[0];//fallback to 720p
-                  sEmebedCode = '<video autoplay loop muted src="'+videoSrc.src+'"></video>';
-                  me.movieArea.dispatchEvent(event);
-                }
+                var videoSrc = o.mp4s.filter(x => x.size == 1920)[0];//get 1080p
+                videoSrc = videoSrc ? videoSrc : o.mp4s.filter(x => x.size == 1280)[0];//fallback to 720p
+                sEmebedCode = '<video autoplay loop muted src="'+videoSrc.src+'"></video>';
               } catch (e) {
                 console.warn('ERR: FAILED TO GET VIDEO SOURCE');
+                failEmbed();
+                return;
               }
+              me.movieArea.dispatchEvent(event);
+            } else {
+              failEmbed();
             }
           }
         };
@@ -569,11 +580,17 @@ export default {
           themeId: me.pickedTheme,
           options: me.embedMethod == 'javascript' ? JSON.stringify(options) : iframeOptions,
         }),
-      }).then(response => response.json()).then(data => {
+      }).then(response => {
+        if (!response.ok) {
+          throw new Error('embed request failed: ' + response.status);
+        }
+        return response.json();
+      }).then(data => {
         sEmebedCode = data.embedCode;
         me.movieArea.dispatchEvent(event);
       }).catch((error) => {
         console.error('Error:', error);
+        failEmbed();
       });
       return STARTED;
   },

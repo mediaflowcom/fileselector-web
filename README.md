@@ -177,6 +177,9 @@ okButton.onclick = function () {
 };
 ```
 
+With `downloadFormat` `'original'` or `'stream'`, an image or video is delivered without its edit view, so `confirm()`
+answers `'started'` even when that view isn't open.
+
 - `isDownloadInProgress()` is `true` from when a download starts until it is delivered, fails, or is dropped
   because the user went back.
 - `clickDone()` does the same as `confirm()` and returns `true` for `'started'`, `false` otherwise.
