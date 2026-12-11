@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 # 2.8.0 Unreleased
 
 ### Added
+- Loop checkbox in the video settings: the embed code loops the video. `loop` is returned in the
+  success callback and read back from `selectedFile.loop`.
+- `setFilename` setting (default `true`): `false` hides the filename field in the cropper.
+  The success callback's `filename` still uses the file's own name.
 - `selectedFileReady` event, fired once for the file passed as `selectedFile`: `{ id, status: 'ready', canUse }`
   when its info panel is shown (`canUse` is `false` when "Use this file" is blocked by permissions, license or
   CDN), or `{ id, status: 'failed', reason, error }` when it can't be shown (`reason` `FILE_NOT_FOUND` or
@@ -16,9 +20,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the file can't be used.
 - Test page: "Preselected file" field.
 
+### Changed
+- GIF images are delivered as the original file, so animated GIFs keep their animation (they used
+  to arrive as a still JPG: a cropped or resized rendering can't be a GIF). Their cropper hides
+  the format and size rows; `forceAltText` still applies. Predefined formats, `downloadFormat: 'fixed'`,
+  `defaults.imageDownloadFileType` and cropping don't apply to GIFs. With CDN on, a GIF gets no transform parameters (it used to be forced to WebP).
+  The file object's `cropFormat` is `'0'` (the original) for GIFs.
+- SVG files open the edit view without cropping: no crop box and no size or format fields, only
+  file name, alt text, description and link. The file object has the user's edits, `url` points to
+  the original SVG and `cropFormat` is left out. The edits are not saved in Mediaflow. Other vector
+  files (EPS, AI) are delivered directly, as before.
+- The `cropperViewReady` event now also fires for SVG files. There is no `cropper` then, and
+  `cropperview.changeFormat` does nothing for an SVG.
+
 ### Fixed
 - A failing file usage call no longer stops the info panel from showing; the usage tab is empty instead.
 - A file clicked while another was still loading is no longer replaced by the slower one.
+- Going back from the cropper now shuts the cropper down. Before, a cropper from an earlier image
+  could show an enlargement warning or change the size fields in the next file's view when the
+  window was resized.
+- The file info panel no longer breaks, and "use file" is shown again, for an image whose Creative
+  Commons license has no license type yet (`rightsInformation` is `null`). The type shows as not specified.
+- Images picked with a default image size ("Use entire image", "Own format", "Crop freely" and the
+  `cover`/`contain`/`originalSize` sizes) are converted to sRGB. A CMYK image without an embedded
+  colour profile was delivered as CMYK and showed wrong colours on web pages. Predefined formats,
+  including those from `downloadFormats`, are unchanged. Not applied with CDN on.
+- `defaults.disableCropper: true` no longer throws a `TypeError` when the view opens with a default
+  image size or a predefined format, or when "Use this file" is clicked. Without a cropper the
+  image is cropped from the centre to the delivered size's aspect ratio, so it is not stretched,
+  and `cropCoordinates` in the file object holds that crop. "Use entire image" delivers the file's
+  own size, as it does with a cropper. Typing a width or height without a cropper still throws.
 - With `defaults.disableCropper` and a `downloadFormat` other than `'original'`, `clickDone()` called
   while an image's edit view is open now goes through that view, as its "Use this file" does. It
   used to return `false` and deliver nothing, or with `downloadFormat: 'stream'` deliver the id-only
@@ -27,10 +58,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 # 2.7.0 2026-11-17
 
 ### Added
-- Loop checkbox in the video settings: the embed code loops the video. `loop` is returned in the
-  success callback and read back from `selectedFile.loop`.
-- `setFilename` setting (default `true`): `false` hides the filename field in the cropper.
-  The success callback's `filename` still uses the file's own name.
 - `getAccessToken` and `getIntegrationAccessToken` settings (`auth: 'accesstoken'`): async callbacks
   that return a token (string or `{ access_token, expires_in, token_type }`) from the integration's backend.
   The token is renewed before it expires and on a `401`, and the request is retried once. Static
@@ -72,37 +99,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   types the CDN can't publish (fonts, Office documents, archives) show an error. The info
   panel disables "use file" for unsupported types.
 - Video is not affected by CDN on/off.
-- GIF images are delivered as the original file, so animated GIFs keep their animation (they used
-  to arrive as a still JPG: a cropped or resized rendering can't be a GIF). Their cropper hides
-  the format and size rows; `forceAltText` still applies. Predefined formats, `downloadFormat: 'fixed'`,
-  `defaults.imageDownloadFileType` and cropping don't apply to GIFs. With CDN on, a GIF gets no transform parameters (it used to be forced to WebP).
-  The file object's `cropFormat` is `'0'` (the original) for GIFs.
 - The API service accepts `202`/`204` responses, reports network errors to the error
   callback and passes the status and error body as a second argument.
-- SVG files open the edit view without cropping: no crop box and no size or format fields, only
-  file name, alt text, description and link. The file object has the user's edits, `url` points to
-  the original SVG and `cropFormat` is left out. The edits are not saved in Mediaflow. Other vector
-  files (EPS, AI) are delivered directly, as before.
-- The `cropperViewReady` event now also fires for SVG files. There is no `cropper` then, and
-  `cropperview.changeFormat` does nothing for an SVG.
-
-### Fixed
-- Going back from the cropper now shuts the cropper down. Before, a cropper from an earlier image
-  could show an enlargement warning or change the size fields in the next file's view when the
-  window was resized.
-
-### Fixed
-- The file info panel no longer breaks, and "use file" is shown again, for an image whose Creative
-  Commons license has no license type yet (`rightsInformation` is `null`). The type shows as not specified.
-- Images picked with a default image size ("Use entire image", "Own format", "Crop freely" and the
-  `cover`/`contain`/`originalSize` sizes) are converted to sRGB. A CMYK image without an embedded
-  colour profile was delivered as CMYK and showed wrong colours on web pages. Predefined formats,
-  including those from `downloadFormats`, are unchanged. Not applied with CDN on.
-- `defaults.disableCropper: true` no longer throws a `TypeError` when the view opens with a default
-  image size or a predefined format, or when "Use this file" is clicked. Without a cropper the
-  image is cropped from the centre to the delivered size's aspect ratio, so it is not stretched,
-  and `cropCoordinates` in the file object holds that crop. "Use entire image" delivers the file's
-  own size, as it does with a cropper. Typing a width or height without a cropper still throws.
 
 # 2.6.0 2026-08-19
 
