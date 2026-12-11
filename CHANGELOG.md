@@ -50,6 +50,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   image is cropped from the centre to the delivered size's aspect ratio, so it is not stretched,
   and `cropCoordinates` in the file object holds that crop. "Use entire image" delivers the file's
   own size, as it does with a cropper. Typing a width or height without a cropper still throws.
+- With `defaults.disableCropper` and a `downloadFormat` other than `'original'`, `clickDone()` called
+  while an image's edit view is open now goes through that view, as its "Use this file" does. It
+  used to return `false` and deliver nothing, or with `downloadFormat: 'stream'` deliver the id-only
+  stream object instead of the image.
+- A network error while the edit view downloads the file no longer blocks every later "Use this file" and
+  `clickDone()`; the download-failed message is shown and the button can be used again. A failed download no
+  longer shows the button as done. When getting the file's download URL fails, the button can now be used again too.
+- A download the edit view started is dropped when the user goes back before it finishes. It used to be
+  delivered anyway, after the user had left the view, and with the id and metadata of the next file if one
+  had been opened by then. The crop and size are now taken when "Use this file" is clicked.
 
 # 2.7.0 2026-11-17
 
