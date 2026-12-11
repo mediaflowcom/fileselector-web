@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - A failing file usage call no longer stops the info panel from showing; the usage tab is empty instead.
 - A file clicked while another was still loading is no longer replaced by the slower one.
+- With `defaults.disableCropper` and a `downloadFormat` other than `'original'`, `clickDone()` called
+  while an image's edit view is open now goes through that view, as its "Use this file" does. It
+  used to return `false` and deliver nothing, or with `downloadFormat: 'stream'` deliver the id-only
+  stream object instead of the image.
 
 # 2.7.0 2026-11-17
 
