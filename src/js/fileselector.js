@@ -13,6 +13,7 @@ import { getCdnMode, isCdnSupported, isDownloadDenied, isVideo, showCdnError, pu
 import { assetFields, withCdn } from './helpers/fileresult';
 import { isSvg } from './helpers/filetype';
 import { FILE_NOT_FOUND, failureReasonOf } from './helpers/failurereason';
+import { STARTED, REFUSED, BUSY, NOTHING } from './helpers/confirmoutcome';
 
 import "../css/cropper.min.css";
 import "../css/fileselector.css";
@@ -536,45 +537,61 @@ export default class FileSelector {
 	
 	/**
 	 * @public
+	 * Does what the done button does. Returns 'started', 'refused' (the view shows the user why), 'busy' (a download
+	 * is already running) or 'nothing' (no file, or an image or video whose edit view isn't open and that
+	 * downloadFormat 'original' or 'stream' doesn't deliver without it).
 	 */
-	clickDone() {
+	confirm() {
 		const me = this;
 		if(me.file.id) {
 			if (me.config.returnValue === 'fileObject') {
 				me.config.success(me.file);
-				return true;
+				return STARTED;
 			}
 			// The edit view holds the user's filename, alt text and description; the original-file path below would drop them.
 			if(me.cropperviewVisible) {
-				return me.cropperview.clickDone(me);
+				return me.cropperview.confirm(me);
 			}
 			if((me.file.type.type != 'image' && me.file.type.type != 'video') || me.config.downloadFormat === 'original') {
 				if(me.isDownloading)
-					return false;
+					return BUSY;
 				// Video is never routed to the CDN
 				if (!isVideo(me.file)) {
 					const cdnMode = getCdnMode(me);
 					if (cdnMode === 'pending') {
-						me.cdnReady.then(function() { me.clickDone(); });
-						return true;
+						me.isDownloading = true;
+						me.cdnReady.then(function() {
+							me.isDownloading = false;
+							me.confirm();
+						});
+						return STARTED;
 					}
 					if (cdnMode === 'error') {
 						showCdnError(me, 'CDN_INIT_FAILED', me.cdn.error);
-						return false;
+						return REFUSED;
 					}
 					if (cdnMode === 'on') {
 						return me._deliverViaCdn();
 					}
 				}
+				const failDownload = function() {
+					me.isDownloading = false;
+					alert(me.lang.translate('DOWNLOAD_FAILED'));
+				};
 			  	me.isDownloading = true;
 				me.api.get('file/' + me.file.id + '/downloads/0', function(o) {
-					me.isDownloading = false;
+					if (!Array.isArray(o) || !o[0]) {
+						failDownload();
+						return;
+					}
 					var downloadURL = o[0].downloadURL;
 					if (me.config.permanentURL && (me.isValidFileType(me.file))){
 						downloadURL += '&permalink=true';
 						var xhr = new XMLHttpRequest();
 						xhr.open('GET', downloadURL);
+						xhr.onerror = failDownload;
 						xhr.onload = function() {
+							me.isDownloading = false;
 							if (xhr.readyState === 4) {
 								if(xhr.status === 200 || xhr.status === 201) {
 									try {
@@ -583,26 +600,30 @@ export default class FileSelector {
 									} catch(e) {
 										alert(me.lang.translate('DOWNLOAD_FAILED'));
 									}
+								} else {
+									alert(me.lang.translate('DOWNLOAD_FAILED'));
 								}
 							}
 						}
 						xhr.send();
 					} else {
-						setTimeout(function() { 
+						setTimeout(function() {
+							me.isDownloading = false;
 							me.config.success(me._buildFileResult(downloadURL));
 						}, 5);
 					}
-				}, function(o) {
-					alert(me.lang.translate('DOWNLOAD_FAILED'));
-					me.isDownloading = false;
-				});
+				}, failDownload);
+				return STARTED;
 			} else {
 				if(me.movieviewVisible) {
-					me.movieview.clickDone(me);
-					return true;
+					return me.movieview.confirm(me);
 				} else {
 					if(me.config.downloadFormat === 'stream') {
-  					  setTimeout(function() { 
+					  if(me.isDownloading)
+						return BUSY;
+					  me.isDownloading = true;
+  					  setTimeout(function() {
+						me.isDownloading = false;
 						me.config.success({
 							id:me.file.id, 
 							mediaId:me.file.mediaId, 
@@ -618,13 +639,31 @@ export default class FileSelector {
 							keywords: me.file.keywords,
 							...assetFields(me.file)
 						});}, 5);
-					  return true;
+					  return STARTED;
 					}
-					return false;
+					return NOTHING;
 				}
 			}
 		}
-		return false;
+		return NOTHING;
+	}
+
+	/**
+	 * @public
+	 * confirm(), answering true when delivery started and false otherwise.
+	 */
+	clickDone() {
+		return this.confirm() === STARTED;
+	}
+
+	/**
+	 * @public
+	 * True from when confirm() answers 'started' (also while it waits for the CDN check) until the file is delivered,
+	 * the download fails, or it is dropped because the user went back.
+	 * Not isDownloading(): integrations read the isDownloading field, which would hide a method of that name.
+	 */
+	isDownloadInProgress() {
+		return this.isDownloading === true;
 	}
 
 
@@ -666,11 +705,11 @@ export default class FileSelector {
 		const me = this;
 		if (!isCdnSupported(me.file)) {
 			showCdnError(me, 'CDN_FILETYPE_NOT_SUPPORTED', { typeId: me.file.type?.id, extension: me.file.type?.extension });
-			return false;
+			return REFUSED;
 		}
 		if (isDownloadDenied(me)) {
 			alert(me.lang.translate('CROPPER_PERMISSION_DENIED'));
-			return false;
+			return REFUSED;
 		}
 		me.isDownloading = true;
 		publish(me, me.file, {}).then(function(result) {
@@ -681,7 +720,7 @@ export default class FileSelector {
 			me.isDownloading = false;
 			showCdnError(me, 'CDN_CREATE_FAILED', err);
 		});
-		return true;
+		return STARTED;
 	}
 
 	/**
