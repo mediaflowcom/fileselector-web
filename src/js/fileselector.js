@@ -242,6 +242,8 @@ export default class FileSelector {
 		}
 
 		if (me.file.type.type === 'image' || isSvg(me.file)) {
+			// The user moved on to the edit view; a delivery still waiting for the CDN check must not follow.
+			me.cdnWaitConfirm = null;
 			me.cropperview.showCropper(me);
 		} else if (me.config.downloadFormat === 'original' && me.file.type.type !== 'video') {
 			me.clickDone();
@@ -561,10 +563,11 @@ export default class FileSelector {
 					if (cdnMode === 'pending') {
 						// me.file changes only once a newly clicked file has loaded; the load token changes on the click.
 						const confirmedLoad = me.fileInfoLoad;
+						const cdnWait = me.cdnWaitConfirm = {};
 						me.isDownloading = true;
 						me.cdnReady.then(function() {
 							me.isDownloading = false;
-							if (me.fileInfoLoad === confirmedLoad && !me.cropperviewVisible) {
+							if (me.fileInfoLoad === confirmedLoad && me.cdnWaitConfirm === cdnWait) {
 								me.confirm();
 							}
 						});

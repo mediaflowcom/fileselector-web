@@ -58,8 +58,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - When getting a video's embed code fails, the download-failed message is shown and the done button, `clickDone()`
   and `confirm()` can be used again. They used to stay blocked, and a non-OK answer from the embed service could
   be delivered as a video without embed code.
-- When a file was confirmed while the CDN check was still loading and the user picked another file, opened another
-  folder or opened the edit view before it finished, the other file, the file they moved away from or an edit-view
+- When a file was confirmed while the CDN check was still loading and the user picked another file, the file list
+  changed or the edit view was opened before it finished, the other file, the file they moved away from or an edit-view
   download was delivered. Now nothing is delivered then.
 - A press in the 5 ms between getting the download URL and the `success` callback no longer starts a second download,
   and neither does a second `clickDone()` with `downloadFormat: 'stream'` before the first `success`.
