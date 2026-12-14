@@ -181,7 +181,9 @@ With `downloadFormat` `'original'` or `'stream'`, an image or video is delivered
 answers `'started'` even when that view isn't open.
 
 - `isDownloadInProgress()` is `true` from when `confirm()` answers `'started'` (also while it waits for the CDN check)
-  until the file is delivered, the download fails, or it is dropped because the user went back.
+  until the file is delivered or the download fails. When the user goes back or picks another file, it stays `true`
+  until the pending request ends. With `returnValue: 'fileObject'` the file is delivered before `confirm()` returns,
+  so it is never `true`.
 - `clickDone()` does the same as `confirm()` and returns `true` for `'started'`, `false` otherwise.
 
 ## GIF images
