@@ -19,6 +19,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   format step. Returns `false` and does nothing until the panel is ready, while the view it opens is shown, or when
   the file can't be used.
 - Test page: "Preselected file" field.
+- `confirm()`: does what the done button does, and returns what happened: `'started'`, `'refused'` (the view
+  shows the user why), `'busy'` (a download is already running) or `'nothing'` (no file, or an image or video
+  whose edit view isn't open; with `downloadFormat` `'original'` or `'stream'` it is delivered without that view
+  and the answer is `'started'`). For integrations that confirm from their own button instead of reading
+  `cropperviewVisible`, `movieviewVisible` and `cropperview.clickDone()`.
+- `isDownloadInProgress()`: `true` from when `confirm()` answers `'started'` (also while it waits for the CDN check)
+  until the file is delivered or the download fails; after the user goes back or picks another file, until the
+  pending request ends. Replaces reading `isDownloading`.
 
 ### Changed
 - GIF images are delivered as the original file, so animated GIFs keep their animation (they used
@@ -44,6 +52,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `true` when delivery starts or waits for the CDN, `false` when the view refuses. It used to return
   `true` even when the view refused, and `false` when an `'original'` image was delivered without
   the CDN.
+- `clickDone()` now returns `true` when a non-image file, or an image with `downloadFormat: 'original'` and no
+  edit view open, starts downloading without the CDN (it returned `false`), and `false` when the video view is
+  already fetching the embed code (it returned `true`).
+- When getting a video's embed code fails, the download-failed message is shown and the done button, `clickDone()`
+  and `confirm()` can be used again. They used to stay blocked, and a non-OK answer from the embed service could
+  be delivered as a video without embed code.
+- When a file was confirmed while the CDN check was still loading and the user picked another file, the file list
+  changed or the edit view was opened before it finished, the other file, the file they moved away from or an edit-view
+  download was delivered. Now nothing is delivered then.
+- A press in the 5 ms between getting the download URL and the `success` callback no longer starts a second download,
+  and neither does a second `clickDone()` with `downloadFormat: 'stream'` before the first `success`.
+- With `permanentURL`, a second `clickDone()` while the permanent URL is still being fetched no longer starts a
+  second download and a second `success`. When fetching the permanent URL fails, the download-failed message
+  is shown (nothing happened before).
 - A file clicked while another was still loading is no longer replaced by the slower one.
 - Going back from the cropper now shuts the cropper down. Before, a cropper from an earlier image
   could show an enlargement warning or change the size fields in the next file's view when the
@@ -66,6 +88,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A network error while the edit view downloads the file no longer blocks every later "Use this file" and
   `clickDone()`; the download-failed message is shown and the button can be used again. A failed download no
   longer shows the button as done. When getting the file's download URL fails, the button can now be used again too.
+  An empty answer when getting the download URL, or one without a URL, now shows the download-failed message
+  (outside the edit view, an answer without a URL used to deliver the file with no `url`). In the edit view it also
+  lets the button be used again; it used to block every later download.
 - A download the edit view started is dropped when the user goes back before it finishes. It used to be
   delivered anyway, after the user had left the view, and with the id and metadata of the next file if one
   had been opened by then. The crop and size are now taken when "Use this file" is clicked.

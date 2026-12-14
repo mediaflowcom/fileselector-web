@@ -161,6 +161,31 @@ events: function (name, data) {
   while the cropper, SVG edit or video view it opens is shown, or when the file can't be used.
 - `fileClick` still fires for the preselected file as soon as it is found, before the panel has loaded.
 
+## Confirming from the integration
+
+An integration that hides the done button (`showDoneButton: false`) and confirms from its own button calls
+`confirm()`. It does what the done button does and returns what happened:
+
+```js
+okButton.onclick = function () {
+  const outcome = fileSelector.confirm();
+  // 'started' – the download started; success follows, the view reports why it failed, or nothing happens if
+  //             the user leaves the view or picks another file first
+  // 'refused' – the view refused (missing alt text, no download right, CDN error) and shows the user why
+  // 'busy'    – a download is already running; nothing new happens
+  // 'nothing' – no file, or an image or video whose edit view isn't open
+};
+```
+
+With `downloadFormat` `'original'` or `'stream'`, an image or video is delivered without its edit view, so `confirm()`
+answers `'started'` even when that view isn't open.
+
+- `isDownloadInProgress()` is `true` from when `confirm()` answers `'started'` (also while it waits for the CDN check)
+  until the file is delivered or the download fails. When the user goes back or picks another file, it stays `true`
+  until the pending request ends. With `returnValue: 'fileObject'` the file is delivered before `confirm()` returns,
+  so it is never `true`.
+- `clickDone()` does the same as `confirm()` and returns `true` for `'started'`, `false` otherwise.
+
 ## GIF images
 A cropped or resized rendering can't be a GIF, so GIFs are always delivered as the original file, with or without the CDN, to keep their animation. Their cropper hides the format and size rows (`forceAltText` still applies): predefined formats, `downloadFormat: 'fixed'`, `defaults.width`/`height`, `defaults.imageDownloadFileType` and cropping don't apply, and `width`/`height` in the file object are the original's.
 
