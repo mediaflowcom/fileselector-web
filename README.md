@@ -168,9 +168,9 @@ An integration that hides the done button (`showDoneButton: false`) and confirms
 
 ```js
 okButton.onclick = function () {
-  if (fileSelector.isDownloadInProgress()) return; // the first press is still being delivered
   const outcome = fileSelector.confirm();
-  // 'started' – the download started; success follows, or the view reports why it failed
+  // 'started' – the download started; success follows, the view reports why it failed, or nothing happens if
+  //             the user leaves the view or picks another file first
   // 'refused' – the view refused (missing alt text, no download right, CDN error) and shows the user why
   // 'busy'    – a download is already running; nothing new happens
   // 'nothing' – no file, or an image or video whose edit view isn't open

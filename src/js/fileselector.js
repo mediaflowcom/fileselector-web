@@ -559,11 +559,12 @@ export default class FileSelector {
 				if (!isVideo(me.file)) {
 					const cdnMode = getCdnMode(me);
 					if (cdnMode === 'pending') {
-						const confirmedFileId = me.file.id;
+						// me.file changes only once a newly clicked file has loaded; the load token changes on the click.
+						const confirmedLoad = me.fileInfoLoad;
 						me.isDownloading = true;
 						me.cdnReady.then(function() {
 							me.isDownloading = false;
-							if (me.file.id === confirmedFileId) {
+							if (me.fileInfoLoad === confirmedLoad && !me.cropperviewVisible) {
 								me.confirm();
 							}
 						});
