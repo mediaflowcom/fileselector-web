@@ -5,6 +5,7 @@ import { getCdnMode, isCdnSupported, isDownloadDenied, showCdnError, buildImageP
 import { assetFields, withCdn, isCropped } from '../helpers/fileresult';
 import { isGif, isSvg } from '../helpers/filetype';
 import { STARTED, REFUSED, BUSY } from '../helpers/confirmoutcome';
+import { hasDownloadURL } from '../helpers/downloadreply';
 
 export default {
   me:{},
@@ -1078,7 +1079,7 @@ export default {
       _this.resetDoneButton(me);
       alert(message);
     };
-    if (!Array.isArray(o) || !o[0]) {
+    if (!hasDownloadURL(o)) {
       failDownload(me.lang.translate('CROPPER_DOWNLOAD_FAILED'));
       return;
     }

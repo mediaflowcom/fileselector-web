@@ -14,6 +14,7 @@ import { assetFields, withCdn } from './helpers/fileresult';
 import { isSvg } from './helpers/filetype';
 import { FILE_NOT_FOUND, failureReasonOf } from './helpers/failurereason';
 import { STARTED, REFUSED, BUSY, NOTHING } from './helpers/confirmoutcome';
+import { hasDownloadURL } from './helpers/downloadreply';
 
 import "../css/cropper.min.css";
 import "../css/fileselector.css";
@@ -587,7 +588,7 @@ export default class FileSelector {
 				};
 			  	me.isDownloading = true;
 				me.api.get('file/' + me.file.id + '/downloads/0', function(o) {
-					if (!Array.isArray(o) || !o[0]) {
+					if (!hasDownloadURL(o)) {
 						failDownload();
 						return;
 					}

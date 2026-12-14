@@ -88,7 +88,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A network error while the edit view downloads the file no longer blocks every later "Use this file" and
   `clickDone()`; the download-failed message is shown and the button can be used again. A failed download no
   longer shows the button as done. When getting the file's download URL fails, the button can now be used again too.
-  An empty answer when getting the download URL now shows the download-failed message. In the edit view it also
+  An empty answer when getting the download URL, or one without a URL, now shows the download-failed message
+  (outside the edit view, an answer without a URL used to deliver the file with no `url`). In the edit view it also
   lets the button be used again; it used to block every later download.
 - A download the edit view started is dropped when the user goes back before it finishes. It used to be
   delivered anyway, after the user had left the view, and with the id and metadata of the next file if one
