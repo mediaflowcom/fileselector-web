@@ -62,7 +62,7 @@ export function isDownloadDenied(me) {
 
 /**
  * Show a CDN error: alert, console and a 'cdnError' event. Never delivers anything.
- * @param {object} file the file the error is about, taken before any request
+ * @param {object} file the file the error is about, if any
  * @param {string} key CDN_INIT_FAILED | CDN_CREATE_FAILED | CDN_FILETYPE_NOT_SUPPORTED
  */
 export function showCdnError(me, file, key, detail) {
