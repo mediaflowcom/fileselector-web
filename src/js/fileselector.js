@@ -12,6 +12,7 @@ import toparea from './modules/toparea';
 import { getCdnMode, isCdnSupported, isDownloadDenied, isVideo, showCdnError, publish } from './services/cdn';
 import { assetFields, withCdn } from './helpers/fileresult';
 import { isSvg } from './helpers/filetype';
+import { addCleanedSvg, showSvgCleaningError } from './services/svgcleaning';
 import { FILE_NOT_FOUND, failureReasonOf } from './helpers/failurereason';
 import { STARTED, REFUSED, BUSY, NOTHING } from './helpers/confirmoutcome';
 import { hasDownloadURL } from './helpers/downloadreply';
@@ -206,7 +207,7 @@ export default class FileSelector {
 		} catch (e) {
 			me.cdn.enabled = false;
 			me.cdn.error = e || 'ERR:CDN,INIT';
-			showCdnError(me, 'CDN_INIT_FAILED', e);
+			showCdnError(me, me.file, 'CDN_INIT_FAILED', e);
 		}
 		me.cdn.pending = false;
 	}
@@ -575,7 +576,7 @@ export default class FileSelector {
 						return STARTED;
 					}
 					if (cdnMode === 'error') {
-						showCdnError(me, 'CDN_INIT_FAILED', me.cdn.error);
+						showCdnError(me, me.file, 'CDN_INIT_FAILED', me.cdn.error);
 						return REFUSED;
 					}
 					if (cdnMode === 'on') {
@@ -587,13 +588,15 @@ export default class FileSelector {
 					alert(me.lang.translate('DOWNLOAD_FAILED'));
 				};
 			  	me.isDownloading = true;
-				me.api.get('file/' + me.file.id + '/downloads/0', function(o) {
+				const file = me.file;
+				const folderId = me.selectedFolderId;
+				me.api.get('file/' + file.id + '/downloads/0', function(o) {
 					if (!hasDownloadURL(o)) {
 						failDownload();
 						return;
 					}
 					var downloadURL = o[0].downloadURL;
-					if (me.config.permanentURL && (me.isValidFileType(me.file))){
+					if (me.config.permanentURL && (me.isValidFileType(file))){
 						downloadURL += '&permalink=true';
 						var xhr = new XMLHttpRequest();
 						xhr.open('GET', downloadURL);
@@ -604,7 +607,7 @@ export default class FileSelector {
 								if(xhr.status === 200 || xhr.status === 201) {
 									try {
 										var o = JSON.parse(xhr.responseText);
-										me.config.success(me._buildFileResult(o.url));
+										me._deliver(file, me._buildFileResult(file, folderId, o.url));
 									} catch(e) {
 										alert(me.lang.translate('DOWNLOAD_FAILED'));
 									}
@@ -617,7 +620,7 @@ export default class FileSelector {
 					} else {
 						setTimeout(function() {
 							me.isDownloading = false;
-							me.config.success(me._buildFileResult(downloadURL));
+							me._deliver(file, me._buildFileResult(file, folderId, downloadURL));
 						}, 5);
 					}
 				}, failDownload);
@@ -678,30 +681,54 @@ export default class FileSelector {
 	/**
 	 * @private
 	 * File object for non-image files / downloadFormat 'original'.
+	 * @param {object} file the file the user chose, taken before any request
+	 * @param {number} folderId the folder selected when the user chose it
+	 * @param {string} url the delivered URL
 	 */
-	_buildFileResult(url) {
+	_buildFileResult(file, folderId, url) {
 		const me = this;
 		// Same property order as the cropper's file object (and the Asset Migration Service's)
 		return {
-			id: me.file.id,
-			mediaId: me.file.mediaId,
-			folderId: me.selectedFolderId,
+			id: file.id,
+			mediaId: file.mediaId,
+			folderId: folderId,
 			url: url,
-			name: me.file.name,
-			filename: me.file.filename,
-			basetype: me.file.type.type,
-			filetype: me.file.type.extension,
-			width: me.file.width,
-			height: me.file.height,
-			additionalInfo: me.file.additionalInfo,
-			customFields: me.file.customFields,
-			description: me.file.description,
-			photographer: me.file.photographer,
-			instructions: me.file.instructions,
-			keywords: me.file.keywords,
-			altText: me.config.autosetAltText !== false ? me.file.alttext : "",
-			...assetFields(me.file)
+			name: file.name,
+			filename: file.filename,
+			basetype: file.type.type,
+			filetype: file.type.extension,
+			width: file.width,
+			height: file.height,
+			additionalInfo: file.additionalInfo,
+			customFields: file.customFields,
+			description: file.description,
+			photographer: file.photographer,
+			instructions: file.instructions,
+			keywords: file.keywords,
+			altText: me.config.autosetAltText !== false ? file.alttext : "",
+			...assetFields(file)
 		};
+	}
+
+	/**
+	 * @private
+	 * Hands the file object to the integration. An SVG is cleaned first, see services/svgcleaning.
+	 * @param {object} file the file the user chose, taken before any request: me.file may have changed since
+	 */
+	_deliver(file, fileResult) {
+		const me = this;
+		if (isSvg(file)) {
+			me.isDownloading = true;
+			addCleanedSvg(me, file, fileResult).then(function(result) {
+				me.isDownloading = false;
+				me.config.success(result);
+			}, function(err) {
+				me.isDownloading = false;
+				showSvgCleaningError(me, file, err);
+			});
+			return;
+		}
+		me.config.success(fileResult);
 	}
 
 	/**
@@ -712,7 +739,7 @@ export default class FileSelector {
 	_deliverViaCdn() {
 		const me = this;
 		if (!isCdnSupported(me.file)) {
-			showCdnError(me, 'CDN_FILETYPE_NOT_SUPPORTED', { typeId: me.file.type?.id, extension: me.file.type?.extension });
+			showCdnError(me, me.file, 'CDN_FILETYPE_NOT_SUPPORTED', { typeId: me.file.type?.id, extension: me.file.type?.extension });
 			return REFUSED;
 		}
 		if (isDownloadDenied(me)) {
@@ -720,13 +747,15 @@ export default class FileSelector {
 			return REFUSED;
 		}
 		me.isDownloading = true;
-		publish(me, me.file, {}).then(function(result) {
+		const file = me.file;
+		const folderId = me.selectedFolderId;
+		publish(me, file, {}).then(function(result) {
 			me.isDownloading = false;
-			const fileResult = withCdn(me._buildFileResult(result.url), result.cdn);
-			me.config.success(fileResult);
+			const fileResult = withCdn(me._buildFileResult(file, folderId, result.url), result.cdn);
+			me._deliver(file, fileResult);
 		}, function(err) {
 			me.isDownloading = false;
-			showCdnError(me, 'CDN_CREATE_FAILED', err);
+			showCdnError(me, file, 'CDN_CREATE_FAILED', err);
 		});
 		return STARTED;
 	}

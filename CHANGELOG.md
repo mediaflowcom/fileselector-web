@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 # 2.8.0 Unreleased
 
 ### Added
+- SVG cleaning. Before an SVG is delivered it is read back and everything that can run code is
+  removed (`<script>`, `<foreignObject>`, `on…` attributes, `javascript:` links), as are external
+  `href`s. External `url()` in CSS is not removed. The file object gets `svgContent` (the cleaned SVG) and
+  `svgSanitized`; `url` still serves the original, so integrations must use `svgContent`. A notice
+  in the edit view says when something was removed. New events `svgSanitized` and
+  `svgCleaningFailed`. See README, "SVG cleaning".
+- `npm test` runs unit tests (Node's test runner with jsdom).
 - Loop checkbox in the video settings: the embed code loops the video. `loop` is returned in the
   success callback and read back from `selectedFile.loop`.
 - `setFilename` setting (default `true`): `false` hides the filename field in the cropper.
