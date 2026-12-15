@@ -27,6 +27,7 @@ beforeEach(() => {
 afterEach(() => {
   globalThis.fetch = originalFetch;
   delete globalThis.alert;
+  delete globalThis.XMLHttpRequest;
 });
 
 function cdnSelector(success) {
@@ -48,6 +49,39 @@ function rejectingCdn(me) {
 
 function settled() {
   return new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function editView(me) {
+  return Object.assign(me, {
+    filenameInput: { value: 'name-a' },
+    altInput: { value: 'alt a' },
+    fileDescription: { value: 'description a' },
+    formatSelector: Object.assign([{ value: '-1' }], { selectedIndex: 0 }),
+    widthInput: { value: '' },
+    heightInput: { value: '' },
+    cropperWarning: { style: {} },
+    cropperviewSession: {}
+  });
+}
+
+function downloadsWithoutCdn(me) {
+  me.cdn = { enabled: false };
+  me.api.get = (endpoint, ok) => ok([{ downloadURL: 'https://dl.example/a' }]);
+  globalThis.XMLHttpRequest = class {
+    open() {}
+    send() {
+      this.readyState = 4;
+      this.status = 200;
+      this.responseText = JSON.stringify({ url: 'https://files.example/a.svg' });
+      this.onload();
+    }
+  };
+  return me;
+}
+
+// Resolves to 'nothing' when success is not called, instead of hanging the test.
+function deliveredOrNothing(delivered) {
+  return Promise.race([delivered, new Promise((resolve) => setTimeout(() => resolve('nothing'), 50))]);
 }
 
 function successPromise() {
@@ -86,15 +120,7 @@ test('clickDone_ReportsACdnErrorForTheChosenFileWhenAnotherIsOpenedDuringTheRequ
 
 test('cropperviewClickDone_DeliversTheChosenFileAndFormWhenAnotherIsOpenedDuringTheCdnWait', async () => {
   const { delivered, success } = successPromise();
-  const me = Object.assign(cdnSelector(success), {
-    filenameInput: { value: 'name-a' },
-    altInput: { value: 'alt a' },
-    fileDescription: { value: 'description a' },
-    formatSelector: Object.assign([{ value: '-1' }], { selectedIndex: 0 }),
-    widthInput: { value: '' },
-    heightInput: { value: '' },
-    cropperWarning: { style: {} }
-  });
+  const me = editView(cdnSelector(success));
   const noticeOfA = me.cropperWarning;
 
   assert.equal(cropperview.clickDone(me), true);
@@ -115,4 +141,35 @@ test('cropperviewClickDone_DeliversTheChosenFileAndFormWhenAnotherIsOpenedDuring
   assert.ok(successObject.svgContent.includes('<rect'));
   assert.equal(noticeOfA.style.display, 'block');
   assert.equal(me.cropperWarning.style.display, undefined);
+});
+
+test('cropperviewClickDone_DropsTheCleanedSvgWhenTheUserLeavesTheEditViewDuringCleaning', async () => {
+  const delivered = [];
+  const me = editView(cdnSelector((fileResult) => delivered.push(fileResult)));
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>';
+  globalThis.fetch = async () => {
+    me.cropperviewSession = {};
+    return new Response(svg, { status: 200 });
+  };
+
+  assert.equal(cropperview.clickDone(me), true);
+  await settled();
+
+  assert.deepEqual(delivered, []);
+  assert.equal(me.isDownloading, false);
+  assert.equal(me.cropperWarning.style.display, undefined);
+});
+
+test('cropperviewClickDone_DeliversTheCleanedSvgWithoutCdn', async () => {
+  const { delivered, success } = successPromise();
+  const me = downloadsWithoutCdn(editView(cdnSelector(success)));
+
+  assert.equal(cropperview.clickDone(me), true);
+  const successObject = await deliveredOrNothing(delivered);
+
+  assert.notEqual(successObject, 'nothing');
+  assert.equal(successObject.id, 1);
+  assert.equal(successObject.url, 'https://files.example/a.svg');
+  assert.ok(!successObject.svgContent.includes('<script'));
+  assert.equal(me.cropperWarning.style.display, 'block');
 });

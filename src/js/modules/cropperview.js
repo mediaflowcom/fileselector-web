@@ -5,6 +5,8 @@ import { getCdnMode, isCdnSupported, isDownloadDenied, showCdnError, buildImageP
 import { assetFields, withCdn, isCropped } from '../helpers/fileresult';
 import { addCleanedSvg, showSvgCleaningError, translateSvgCleaning } from '../services/svgcleaning';
 import { isGif, isSvg } from '../helpers/filetype';
+import { STARTED, REFUSED, BUSY } from '../helpers/confirmoutcome';
+import { hasDownloadURL } from '../helpers/downloadreply';
 
 export default {
   me:{},
@@ -437,12 +439,13 @@ export default {
       me.lastEntered.direction = 'w';
       aspectRatio = me.lastEntered.w / me.lastEntered.h
 
-      // Set values here if cropper.crop (below) is not executed due to disabled Cropper
       me.widthInput.value = me.lastEntered.w;
       me.heightInput.value = me.lastEntered.h;
+    }
 
-      // Call setDefaultFormat() as there is no cropper
-      disableCropper && setDefaultFormat();
+    if (disableCropper) {
+      usingDefaultsFormat && setDefaultFormat();
+      me.cropperview.changeFormat(null, me);
     }
 
     if(disableCropper !== true && !isSvgFile){
@@ -483,10 +486,9 @@ export default {
           }
         }
       });
-      me.cropperviewVisible = true;
     }
+    me.cropperviewVisible = true;
     if(isSvgFile){
-      me.cropperviewVisible = true;
       if(typeof(me.config.events)==='function') {
         me.config.events('cropperViewReady', me);
       }
@@ -658,9 +660,11 @@ export default {
       if (me.formats[selectedFormatValue].width === -1 && me.formats[selectedFormatValue].height === -1) {
         me.lastEntered.w = me.file.width; // set width to original image width
         me.lastEntered.h = me.file.height; // set height to original image height
-        var canvasData = me.cropper.getCanvasData();
-        me.cropper.setAspectRatio(me.file.width / me.file.height);
-        me.cropper.setCropBoxData({top:0, left:0, width:canvasData.width, height:canvasData.height});
+        if (me.cropper) {
+          var canvasData = me.cropper.getCanvasData();
+          me.cropper.setAspectRatio(me.file.width / me.file.height);
+          me.cropper.setCropBoxData({top:0, left:0, width:canvasData.width, height:canvasData.height});
+        }
       }// "Keep Ratio"?
       else if(this.isKeepRatioFormatSelected(me.formats[selectedFormatValue])) {
         this.handleKeepRatioFormat(me, me.formats[selectedFormatValue]);
@@ -668,7 +672,7 @@ export default {
         me.lastEntered.w = me.formats[selectedFormatValue].width;
         me.lastEntered.h = me.formats[selectedFormatValue].height;
         me.lastEntered.direction = 'w';
-        me.cropper.setAspectRatio(me.formats[selectedFormatValue].width / me.formats[selectedFormatValue].height);
+        me.cropper?.setAspectRatio(me.formats[selectedFormatValue].width / me.formats[selectedFormatValue].height);
       }
 
       me.widthInputRow.style.display = 'none';
@@ -679,9 +683,9 @@ export default {
       me.widthInputRow.style.display = '';
       me.heightInputRow.style.display = '';
       if (selectedFormatValue === -1) { // beskär fritt
-        me.cropper.setAspectRatio(NaN);
+        me.cropper?.setAspectRatio(NaN);
 
-        if (me.config?.defaults?.format === -1) {
+        if (me.config?.defaults?.format === -1 && me.cropper) {
           // (Very) special case when using defaults and format -1 ("Free crop")
           // As "setAspectRatio(NaN)" recalculates the cropper box, we need to do some math to match this.
           const canvasData = me.cropper.getCanvasData();
@@ -714,27 +718,40 @@ export default {
         }
       }
       else if (selectedFormatValue === -2) { // ange eget format
-        me.cropper.setAspectRatio(me.lastEntered.w / me.lastEntered.h);
+        me.cropper?.setAspectRatio(me.lastEntered.w / me.lastEntered.h);
       }
       if (selectedFormatValue === -3) { // hela bilden
         me.lastEntered.w = me.file.width; // set width to original image width
         me.lastEntered.h = me.file.height; // set height to original image height
-        var canvasData = me.cropper.getCanvasData();
-        me.cropper.setAspectRatio(me.file.width / me.file.height);
-        me.cropper.setCropBoxData({ width: canvasData.width, height: canvasData.height });
+        if (me.cropper) {
+          var canvasData = me.cropper.getCanvasData();
+          me.cropper.setAspectRatio(me.file.width / me.file.height);
+          me.cropper.setCropBoxData({ width: canvasData.width, height: canvasData.height });
+        }
       }
+    }
+    // No crop or ready event fills the size fields without a cropper.
+    if (!me.cropper) {
+      me.widthInput.value = me.lastEntered.w;
+      me.heightInput.value = me.lastEntered.h;
     }
   },
   clickDone: function(me) {
+    return this.confirm(me) === STARTED;
+  },
+  confirm: function(me) {
     var _this = this;
+    const viewSession = me.cropperviewSession;
 
     if(me.isDownloading){
-      return false;
+      return BUSY;
     }
     
-    if (me.config.forceAltText === true && me.config.setAltText !== false && me.altInput.value.length < 1) {
+    if (me.config.forceAltText === true && me.config.setAltText !== false && me.altInput.value.trim().length < 1) {
+      // Spaces alone pass `required`; clearing them gets the browser's empty-field message.
+      me.altInput.value = '';
       me.altInput.reportValidity();
-      return false;
+      return REFUSED;
     }
 
     // CDN: decide before touching the UI. With CDN on, a temporary URL is never delivered.
@@ -742,27 +759,28 @@ export default {
     // for SVGs, which went through the CDN with 'stream' before they had an edit view.
     const cdnMode = me.config.downloadFormat === 'stream' && !isSvg(me.file) ? 'off' : getCdnMode(me);
     if (cdnMode === 'pending') {
-      const viewSession = me.cropperviewSession;
+      me.isDownloading = true;
       me.cdnReady.then(function() {
+        me.isDownloading = false;
         if (me.cropperviewSession === viewSession) {
-          _this.clickDone(me);
+          _this.confirm(me);
         }
       });
-      return true;
+      return STARTED;
     }
     if (cdnMode === 'error') {
       showCdnError(me, me.file, 'CDN_INIT_FAILED', me.cdn.error);
-      return false;
+      return REFUSED;
     }
     if (cdnMode === 'on') {
       if (!isCdnSupported(me.file)) {
         showCdnError(me, me.file, 'CDN_FILETYPE_NOT_SUPPORTED', { typeId: me.file.type?.id, extension: me.file.type?.extension });
-        return false;
+        return REFUSED;
       }
       // Replaces the 403 check previously done by downloads/{format}
       if (isDownloadDenied(me)) {
         alert(me.lang.translate('CROPPER_PERMISSION_DENIED'));
-        return false;
+        return REFUSED;
       }
     }
 
@@ -771,8 +789,8 @@ export default {
     me.isDownloading = true;
 
     if (cdnMode === 'on') {
-      _this.doCdnDownload(me, delivery);
-      return true;
+      _this.doCdnDownload(me, delivery, viewSession);
+      return STARTED;
     }
 
     var format = -1;
@@ -782,18 +800,30 @@ export default {
       format = me.selectedFormat;
     }
 
-    me.api.get('file/' + delivery.file.id + '/downloads/'+format, function(o){
-      _this.doDownload(me, o, delivery);
-    }, 
-    function(o) {
+    me.api.get('file/' + delivery.file.id + '/downloads/'+format, _this.whileViewOpen(me, viewSession, function(o){
+      _this.doDownload(me, o, delivery, viewSession);
+    }),
+    _this.whileViewOpen(me, viewSession, function(o) {
       if(o.indexOf('403') >= 0) {
         alert(me.lang.translate('CROPPER_PERMISSION_DENIED'));
       } else {
         alert(me.lang.translate('CROPPER_DOWNLOAD_FAILED'));
       }
       me.isDownloading = false;
-    });
-    return true;
+      _this.resetDoneButton(me);
+    }));
+    return STARTED;
+  },
+
+  // A response for a view the user has left must not deliver, alert or change the next view's done button.
+  whileViewOpen: function(me, viewSession, callback) {
+    return function() {
+      if (me.cropperviewSession !== viewSession) {
+        me.isDownloading = false;
+        return;
+      }
+      return callback.apply(this, arguments);
+    };
   },
 
   getDoneButton: function(me) {
@@ -819,14 +849,14 @@ export default {
     }
   },
 
-  // Make the done button usable again (after a CDN error) so the user can retry
+  // Make the done button usable again (after a failed download) so the user can retry
   resetDoneButton: function(me) {
     const btn = this.getDoneButton(me);
     if(!btn) {
       return;
     }
     btn.disabled = false;
-    btn.classList.remove('working', 'mf-btn-loading');
+    btn.classList.remove('working', 'working-done', 'mf-btn-loading');
     btn.innerText = me.lang.translate('USE_THIS_FILE');
   },
 
@@ -893,10 +923,17 @@ export default {
         ww = widthInput;
         hh = heightInput;
       }
-      canvasData = me.cropper.getCanvasData();
-      cropperData = me.cropper.getData();
+      if (me.cropper) {
+        canvasData = me.cropper.getCanvasData();
+        cropperData = me.cropper.getData();
+      }
+      else {
+        // stretch=1 scales to exactly w x h, so without a cropper crop to that ratio the way Cropper's autoCropArea: 1 does.
+        canvasData = { naturalWidth: me.file.width, naturalHeight: me.file.height };
+        const keepsFileRatio = this.isKeepRatioFormatSelected(me.formats[selectedFormatValue]) || !(ww > 0 && hh > 0);
+        cropperData = this.centredCropBox(me.file.width, me.file.height, keepsFileRatio ? me.file.width / me.file.height : ww / hh);
+      }
 
-      // cropper values inluded in url
       urlParams += '&x1=' + Math.round(cropperData.x) + '&y1=' + Math.round(cropperData.y) +
         '&x2=' + Math.round(cropperData.x + cropperData.width) + '&y2=' + Math.round(cropperData.y + cropperData.height) +
         '&sw=' + canvasData.naturalWidth + '&sh=' + canvasData.naturalHeight + '&w=' + ww + '&h=' + hh + '&permalink=true&stretch=1';
@@ -972,8 +1009,8 @@ export default {
     };
   },
 
-  // Everything the delivery needs from the view, read when the user clicks Done: the user can open
-  // another file while the request runs, and that refills me.file, the form and the notice element.
+  // Everything the delivery needs from the view, read when the user clicks Done: the form stays
+  // editable while the request runs, and what is delivered must be what the user confirmed.
   takeDelivery: function(me) {
     const sel = this.getSelection(me);
     const navigationLink = me.config.useNavigationLink === true ? me.navigationLink.value.trim() : '';
@@ -1041,33 +1078,33 @@ export default {
 
   // CDN flow: no downloads/{format} call. The resource is created with the original filename,
   // the crop/size/format selection is appended to the CDN URL as transform parameters.
-  doCdnDownload: function(me, delivery) {
+  doCdnDownload: function(me, delivery, viewSession) {
     const _this = this;
     const sel = delivery.sel;
     const params = sel.deliversOriginal ? {} : buildImageParams(me, sel);
     const file = delivery.file;
 
-    publish(me, file, params).then(function(result) {
+    publish(me, file, params).then(this.whileViewOpen(me, viewSession, function(result) {
       const successObject = withCdn(_this.buildSuccessObject(delivery, result.url, fileTypeFor(file, params)), result.cdn);
       if (isSvg(file)) {
-        _this.deliverCleanedSvg(me, delivery, successObject);
+        _this.deliverCleanedSvg(me, delivery, successObject, viewSession);
         return;
       }
       me.isDownloading = false;
       _this.showDoneButtonDone(me);
       me.config.success(successObject);
-    }, function(err) {
+    }), this.whileViewOpen(me, viewSession, function(err) {
       me.isDownloading = false;
       _this.resetDoneButton(me);
       showCdnError(me, file, 'CDN_CREATE_FAILED', err);
-    });
+    }));
   },
 
-  deliverCleanedSvg: function(me, delivery, successObject) {
+  deliverCleanedSvg: function(me, delivery, successObject, viewSession) {
     const _this = this;
     const file = delivery.file;
     const notice = delivery.notice;
-    addCleanedSvg(me, file, successObject).then(function(result) {
+    addCleanedSvg(me, file, successObject).then(this.whileViewOpen(me, viewSession, function(result) {
       me.isDownloading = false;
       if (result.svgSanitized) {
         notice.textContent = translateSvgCleaning(me, 'CROPPER_SVG_CLEANED');
@@ -1075,48 +1112,57 @@ export default {
       }
       _this.showDoneButtonDone(me);
       me.config.success(result);
-    }, function(err) {
+    }), this.whileViewOpen(me, viewSession, function(err) {
       me.isDownloading = false;
       _this.resetDoneButton(me);
       showSvgCleaningError(me, file, err);
-    });
+    }));
   },
 
-  doDownload: function (me, o, delivery) {
+  doDownload: function (me, o, delivery, viewSession) {
     const _this = this;
     const file = delivery.file;
     const sel = delivery.sel;
+    const failDownload = function (message) {
+      me.isDownloading = false;
+      _this.resetDoneButton(me);
+      alert(message);
+    };
+    if (!hasDownloadURL(o)) {
+      failDownload(me.lang.translate('CROPPER_DOWNLOAD_FAILED'));
+      return;
+    }
     const downloadURL = o[0].downloadURL + sel.legacyUrlParams;
 
     var xhr = new XMLHttpRequest();
     xhr.open('GET', downloadURL);
-    xhr.onload = function () {
+    xhr.onload = this.whileViewOpen(me, viewSession, function () {
       if (xhr.readyState === 4) {
         if (xhr.status === 200 || xhr.status === 201) {
           try {
             var o = JSON.parse(xhr.responseText);
             const fileType = o.url.split('.').pop();
             if (isSvg(file)) {
-              _this.deliverCleanedSvg(me, delivery, _this.buildSuccessObject(delivery, o.url, fileType));
+              _this.deliverCleanedSvg(me, delivery, _this.buildSuccessObject(delivery, o.url, fileType), viewSession);
               return;
             }
 
-            me.isDownloading = false;
             setTimeout(function () {
+              me.isDownloading = false;
               me.config.success(_this.buildSuccessObject(delivery, o.url, fileType));
             }, 5);
+            _this.showDoneButtonDone(me);
           } catch (e) {
-            me.isDownloading = false;
-            alert('ERR:doDownload, JSON');
+            failDownload('ERR:doDownload, JSON');
           }
         } else {
-          me.isDownloading = false;
-          alert('ERR: doDownload, status: ' + xhr.status);
+          failDownload('ERR: doDownload, status: ' + xhr.status);
         }
-
-        _this.showDoneButtonDone(me);
       }
-    };
+    });
+    xhr.onerror = this.whileViewOpen(me, viewSession, function () {
+      failDownload(me.lang.translate('CROPPER_DOWNLOAD_FAILED'));
+    });
     xhr.send(null);
 
   },
@@ -1149,6 +1195,12 @@ export default {
   },
   resetValidateURL: function(inputElement) {
     inputElement.setCustomValidity('');
+  },
+  centredCropBox: function(fileWidth, fileHeight, ratio) {
+    const width = Math.min(fileWidth, fileHeight * ratio);
+    // width / ratio can overshoot fileHeight by a float ulp.
+    const height = Math.min(fileHeight, width / ratio);
+    return { x: (fileWidth - width) / 2, y: (fileHeight - height) / 2, width: width, height: height };
   },
   isKeepRatioFormatSelected: function(selectedFormat) {
     // width or height must also be 0, else not valid
